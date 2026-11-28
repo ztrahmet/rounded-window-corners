@@ -211,22 +211,24 @@ ev "const a=$x11; const e=rwcTest.effect(a);
 chk "X11: a late redraw re-syncs the bounds" "ok" "$(wait_for ok "rwcTest.boundsError($x11) || 'ok'")"
 # Rendered in software, a window's buffers are the Shell's memory. JavaScript handed a paint would keep its buffers
 # until a collection, so the Shell would grow with each size a resize passes through.
-ev "const rss = () => parseInt(new TextDecoder().decode(imports.gi.GLib.file_get_contents('/proc/self/status')[1])
-      .split('VmRSS:')[1]);
-    const win = $wl.metaWindow;
-    imports.system.gc();
-    const before = rss();
-    const timeline = new imports.gi.Clutter.Timeline({duration: 2000, actor: global.stage});
-    let frame = 0;
-    timeline.connect('new-frame', () => win.move_resize_frame(true, 300, 200, 700 - 4 * (++frame % 30), 480));
-    timeline.connect('completed', () => {
-        rwcGrown = (rss() - before) >> 10;
-    });
-    globalThis.rwcGrown = null;
-    globalThis.rwcTimeline = timeline;
-    timeline.start(); 0" >/dev/null
-chk "Wayland: resizing frees the window's old buffers" "freed" \
-  "$(wait_for freed "rwcGrown === null ? 'resizing' : rwcGrown < 16 ? 'freed' : 'grew by ' + rwcGrown + ' MiB'")"
+resize_memory() {
+  ev "const rss = () => parseInt(new TextDecoder().decode(imports.gi.GLib.file_get_contents('/proc/self/status')[1])
+        .split('VmRSS:')[1]);
+      const win = ($1).metaWindow;
+      imports.system.gc();
+      const before = rss();
+      const timeline = new imports.gi.Clutter.Timeline({duration: 2000, actor: global.stage});
+      let frame = 0;
+      timeline.connect('new-frame', () => win.move_resize_frame(true, 300, 200, 700 - 4 * (++frame % 30), 480));
+      timeline.connect('completed', () => {
+          rwcGrown = (rss() - before) >> 10;
+      });
+      globalThis.rwcGrown = null;
+      globalThis.rwcTimeline = timeline;
+      timeline.start(); 0" >/dev/null
+  wait_for freed "rwcGrown === null ? 'resizing' : rwcGrown < 16 ? 'freed' : 'grew by ' + rwcGrown + ' MiB'"
+}
+chk "Wayland: resizing frees the window's old buffers" "freed" "$(resize_memory "$wl")"
 ev "$wl.metaWindow.move_resize_frame(true, 300, 200, 640, 480); 0" >/dev/null
 chk "Wayland: bounds follow a resize" "ok" "$(wait_for ok "rwcTest.boundsError($wl) || 'ok'")"
 
@@ -470,6 +472,8 @@ wait_for 9 "$radius" >/dev/null
 eset toolkit-styles "{}"
 eset border-method "'clip'"; eset border-width 3
 chk "settings: the border method reaches the effect" "clip|3" "$(wait_for 'clip|3' "rwcTest.effect($wl).rwcArgs.slice(3).join('|')")"
+# So would reading the app's buffer with each picture for the border it hides.
+chk "Wayland: resizing a window whose border is hidden frees its old buffers" "freed" "$(resize_memory "$wl")"
 # The outline covers the app's border, so drop it to measure the border alone.
 eset outline-width 0
 ev "const w = ($wl).metaWindow; w.move_resize_frame(true, 40, 40, 400, 300); w.activate(global.get_current_time()); 0" >/dev/null
@@ -593,6 +597,13 @@ ev "const w = ($pattern).metaWindow; w.move_resize_frame(true, 40, 40, 400, 300)
     w.activate(global.get_current_time()); 0" >/dev/null
 need 40,40 "const f=($pattern).metaWindow.get_frame_rect(); f.x+','+f.y" "the pattern window did not move"
 need 1.25 "$density" "the pattern window did not redraw at 125%"
+# Spoil how much of the app's border is hidden, then let a picture of a new size come, as at the end of a resize: once
+# the window keeps its size, the border removal must follow the picture.
+need 1 "''+rwcTest.effect($pattern)._borderWidth" "the pattern window's border is not hidden"
+ev "const a = $pattern; const e = rwcTest.effect(a);
+    e._appBlur = 0; e._setBorderRemoval(); e._pictureWidth = 0; a.emit('damaged'); 0" >/dev/null
+chk "a resize's last picture sets how much of the app's border is hidden" "ok" \
+  "$(wait_for ok "rwcTest.effect($pattern)._resizeTimeoutId ? 'resizing' : rwcTest.inputsError($pattern) || 'ok'")"
 keep_pattern desktop insideOf
 ev "rwcTest.setScale(1); 0" >/dev/null
 wait_for 1 "$monitor_scale" >/dev/null

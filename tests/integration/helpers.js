@@ -53,8 +53,10 @@ const rwcTest = {
     inputsError(actor) {
         const effect = rwcTest.effect(actor);
         let removal = 0;
-        // Reading the app's buffer keeps it until a collection, so as in the extension, only for a border it hides.
-        if (effect._borderWidth > 0) {
+        // Like the extension, this reads the app's buffer, kept until collected, for a hidden border, not mid-resize.
+        if (effect._resizeTimeoutId) {
+            removal = effect.borderRemoval;
+        } else if (effect._borderWidth > 0) {
             const content = actor.get_texture();
             const buffer = content.get_texture();
             const [, width, height] = content.get_preferred_size();
