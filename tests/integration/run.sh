@@ -381,7 +381,8 @@ chk "settings: and rounded again once the overview has hidden" "true,true,false"
 overview show true
 chk "settings: and not again when it shows" "false,false,false" "$(wait_for false,false,false "$states")"
 overview hide false
-chk "settings: nor while the overview animates in or out" "hiding false,false,false|showing false,false,false" \
+chk "settings: nor while the overview animates in or out" \
+  "hiding false,false,false|showing false,false,false|hiding false,false,false" \
   "$(val "rwcSeenIds.forEach(id => Main.overview.disconnect(id)); rwcSeen.join('|')")"
 eset round-overview true
 
