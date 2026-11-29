@@ -611,6 +611,25 @@ ev "const a = $pattern; const e = rwcTest.effect(a);
 chk "a resize's last picture sets how much of the app's border is hidden" "ok" \
   "$(wait_for ok "rwcTest.effect($pattern)._resizeTimeoutId ? 'resizing' : rwcTest.inputsError($pattern) || 'ok'")"
 keep_pattern desktop insideOf
+# Each frame of an animation is new to Keep Windows Sharp, as is the first of a clone at a new size.
+keep_moving() {
+  ev "globalThis.rwcClone = new imports.gi.Clutter.Clone({source: $pattern, x: 40, y: 400, scale_x: 0.6, scale_y: 0.6});
+      Main.layoutManager.uiGroup.add_child(rwcClone);
+      rwcTest.captureScreen(global.stage.width, global.stage.height); 0" >/dev/null
+  wait_for ok "rwcTest.shot === null ? 'pending' : rwcTest.keep('$1', rwcTest.previewOf($pattern))" >/dev/null
+  ev "rwcClone.destroy(); 0" >/dev/null
+}
+disable_ext
+keep_moving moving-plain
+ev "Main.extensionManager.enableExtension('$UUID'); 0" >/dev/null
+wait_for true "$(rounded "$pattern")" >/dev/null
+eset sharp-windows true
+wait_for true "$sharp_on" >/dev/null
+sleep 1
+keep_moving moving-true
+eset sharp-windows false
+chk "at 125%, Keep Windows Sharp draws a moving window as without the extension" "same" \
+  "$(val "const d = rwcTest.difference('moving-true', 'moving-plain'); d < 0.5 ? 'same' : 'differs by ' + d")"
 ev "rwcTest.setScale(1); 0" >/dev/null
 wait_for 1 "$monitor_scale" >/dev/null
 ev "const w = ($pattern).metaWindow; w.move_resize_frame(true, 40, 40, 1360, 820);
@@ -658,6 +677,21 @@ chk "Keep Windows Sharp: a window left idle at three sizes keeps a buffer for ea
   "$(val "const buffers = $sharp_effect._buffers; rwcClones.forEach(c => c.destroy());
      const kept = buffers.filter(b => rwcKept.has(b)).length;
      kept + ' kept, ' + buffers.filter(b => b.drawn > rwcSince).length + ' drawn'")"
+# Moving at one scale, as a window can for part of an animation, it gets a buffer for that scale only once it stops.
+ev "const sharp = $sharp_effect;
+    globalThis.rwcKept = new Set(sharp._buffers);
+    globalThis.rwcClone = new imports.gi.Clutter.Clone({source: $pattern, x: 40, y: 500, scale_x: 0.6, scale_y: 0.6});
+    Main.layoutManager.uiGroup.add_child(rwcClone);
+    const timeline = new imports.gi.Clutter.Timeline({duration: 1000, actor: global.stage});
+    timeline.connect('new-frame', (t, ms) => { rwcClone.x = 40 + ms / 3.7; });
+    timeline.connect('completed', () => { rwcMade = sharp._buffers.filter(b => !rwcKept.has(b)).length; });
+    globalThis.rwcMade = null;
+    globalThis.rwcTimeline = timeline;
+    timeline.start(); 0" >/dev/null
+chk "Keep Windows Sharp: a window moving at one scale gets a buffer for it once it stops" "0 moving, 1 stopped" \
+  "$(wait_for '0 moving, 1 stopped' "rwcMade === null ? 'moving' :
+     rwcMade + ' moving, ' + $sharp_effect._buffers.filter(b => !rwcKept.has(b)).length + ' stopped'")"
+ev "rwcClone.destroy(); 0" >/dev/null
 # Maximizing switches the effect off and on; it must not build its shader again each time, which Cogl warns of.
 for _ in $(seq 60); do
   ev "($pattern).metaWindow.maximize(); 0" >/dev/null
@@ -687,21 +721,15 @@ ev "const win = ($pattern).metaWindow;
     timeline.start(); 0" >/dev/null
 chk "Keep Windows Sharp: a resize replaces the window's buffer at most twice" "kept" \
   "$(wait_for kept "rwcBuffers === null ? 'resizing' : rwcBuffers <= 3 ? 'kept' : rwcBuffers + ' buffers'")"
-# Shown at four scales in the overview, a window whose app draws at 2x on a 125% monitor must keep its buffers.
-ev "rwcTest.setScale(1.25); 0" >/dev/null
-wait_for 1.25 "$monitor_scale" >/dev/null
-need 2 "const t=($wl).get_texture(); const [, w]=t.get_preferred_size(); ''+t.get_texture().get_width() / w" \
-  "the Wayland window did not redraw at 125%"
-wl_sharp="rwcTest.tracker()._windows.get($wl)._sharp"
-cycle_overview() { overview show true; sleep 0.5; overview hide false; sleep 0.5; }
+# On the desktop, in the overview, its workspace thumbnail and the app grid, a window keeps a buffer for each.
+apps_page() { ev "Main.overview.dash.showAppsButton.checked = $1; 0" >/dev/null; sleep 0.5; }
+cycle_overview() { overview show true; sleep 0.5; apps_page true; apps_page false; overview hide false; sleep 0.5; }
 cycle_overview
-ev "globalThis.rwcKept = new Set($wl_sharp._buffers); 0" >/dev/null
+ev "globalThis.rwcKept = new Set($sharp_effect._buffers); 0" >/dev/null
 cycle_overview; cycle_overview
-chk "Keep Windows Sharp: overview after overview, a window keeps its buffers" "kept" \
-  "$(val "const fresh = $wl_sharp._buffers.filter(b => !rwcKept.has(b)).length;
+chk "Keep Windows Sharp: overview after overview, through the app grid, a window keeps its buffers" "kept" \
+  "$(val "const fresh = $sharp_effect._buffers.filter(b => !rwcKept.has(b)).length;
      fresh ? fresh + ' new buffers' : 'kept'")"
-ev "rwcTest.setScale(1); 0" >/dev/null
-wait_for 1 "$monitor_scale" >/dev/null
 eset sharp-windows false
 ev "($pattern).metaWindow.delete(global.get_current_time()); 0" >/dev/null
 need false "''+!!($pattern)" "the pattern window did not close"

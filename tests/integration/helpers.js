@@ -107,6 +107,34 @@ const rwcTest = {
             });
     },
 
+    // As capture(), from monitor 0's next frame as shown, not painted again off screen, where windows count as still.
+    captureScreen(width, height) {
+        const {Cogl, Gio, Shell} = imports.gi;
+        rwcTest.shot = null;
+        const view = global.stage.peek_stage_views()[0];
+        rwcTest.shotScale = view.get_scale();
+        const id = global.stage.connect('after-paint', (stage, painted) => {
+            if (painted !== view)
+                return;
+            global.stage.disconnect(id);
+            const [w, h] = [Math.round(width * rwcTest.shotScale), Math.round(height * rwcTest.shotScale)];
+            const context = global.stage.context.get_backend().get_cogl_context();
+            const texture = Cogl.Texture2D.new_with_size(context, w, h);
+            const offscreen = Cogl.Offscreen.new_with_texture(texture);
+            offscreen.allocate();
+            view.get_framebuffer().blit(offscreen, 0, 0, 0, 0, w, h);
+            Shell.Screenshot.composite_to_stream(texture, 0, 0, -1, -1, 1, null, 0, 0, 1,
+                Gio.MemoryOutputStream.new_resizable(), (o, res) => {
+                    try {
+                        rwcTest.shot = Shell.Screenshot.composite_to_stream_finish(res);
+                    } catch (e) {
+                        rwcTest.shot = e;
+                    }
+                });
+        });
+        global.stage.queue_redraw();
+    },
+
     // Worst (R - G) / 255 of the app's red border at the edges and bottom corners.
     borderShowing(actor) {
         const pixel = rwcTest.pixels();
