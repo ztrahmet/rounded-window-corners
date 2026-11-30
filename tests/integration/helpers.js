@@ -270,6 +270,21 @@ const rwcTest = {
         };
     },
 
+    // A window as Alt+Print saves it, painted on its own and read at once, in rwcTest.shot.
+    captureWindow(actor) {
+        const {Gio, Shell} = imports.gi;
+        rwcTest.shot = null;
+        rwcTest.shotScale = 1;
+        Shell.Screenshot.composite_to_stream(actor.paint_to_content(null).get_texture(), 0, 0, -1, -1, 1, null, 0, 0, 1,
+            Gio.MemoryOutputStream.new_resizable(), (o, res) => {
+                try {
+                    rwcTest.shot = Shell.Screenshot.composite_to_stream_finish(res);
+                } catch (e) {
+                    rwcTest.shot = e;
+                }
+            });
+    },
+
     // The brightest channel of three pixels from x, y in monitor 0's next frame, 1 being SDR white, in rwcTest.bright.
     brightness(x, y) {
         const {Cogl, Gio, Shell} = imports.gi;

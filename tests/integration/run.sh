@@ -737,6 +737,16 @@ for sharp in false true; do
 done
 hdr false
 ev "$surface.set_color_state(rwcColorState); 0" >/dev/null
+# Alt+Print paints a window on its own and saves it at once, which must find it drawn (#36).
+for sharp in false true; do
+  eset sharp-windows $sharp
+  wait_for $sharp "$sharp_on" >/dev/null
+  sleep 1
+  ev "rwcTest.captureWindow($pattern); 0" >/dev/null
+  wait_for ok "rwcTest.shot === null ? 'pending' : rwcTest.keep('window-$sharp', [0, 0, rwcTest.shot.get_width(), rwcTest.shot.get_height()])" >/dev/null
+done
+chk "Keep Windows Sharp: a window saved on its own is as the effect draws it" "same" \
+  "$(val "const d = rwcTest.difference('window-true', 'window-false'); d < 1 ? 'same' : 'differs by ' + d")"
 # Maximizing switches the effect off and on; it must not build its shader again each time, which Cogl warns of.
 for _ in $(seq 60); do
   ev "($pattern).metaWindow.maximize(); 0" >/dev/null
