@@ -270,6 +270,48 @@ const rwcTest = {
         };
     },
 
+    // The brightest channel of three pixels from x, y in monitor 0's next frame, 1 being SDR white, in rwcTest.bright.
+    brightness(x, y) {
+        const {Cogl, Gio, Shell} = imports.gi;
+        rwcTest.bright = null;
+        const view = global.stage.peek_stage_views()[0];
+        const id = global.stage.connect('after-paint', (stage, painted) => {
+            if (painted !== view)
+                return;
+            global.stage.disconnect(id);
+            // A blit keeps the frame's floats, and a draw scales them into bytes, up to 8 times SDR white.
+            const context = global.stage.context.get_backend().get_cogl_context();
+            const floats = Cogl.Texture2D.new_with_format(context, 3, 1, Cogl.PixelFormat.RGBA_FP_16161616_PRE);
+            const copy = Cogl.Offscreen.new_with_texture(floats);
+            copy.allocate();
+            view.get_framebuffer().blit(copy, x, y, 0, 0, 3, 1);
+            const bytes = Cogl.Texture2D.new_with_size(context, 3, 1);
+            const scaled = Cogl.Offscreen.new_with_texture(bytes);
+            scaled.allocate();
+            scaled.orthographic(0, 0, 3, 1, -1, 1);
+            const pipeline = Cogl.Pipeline.new(context);
+            pipeline.set_layer_texture(0, floats);
+            pipeline.add_snippet(Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, '',
+                'cogl_color_out = vec4(clamp(cogl_color_out.rgb / 8.0, 0.0, 1.0), 1.0);'));
+            scaled.draw_textured_rectangle(pipeline, 0, 0, 3, 1, 0, 0, 1, 1);
+            // Saving reads the texture without drawing what's queued for it.
+            scaled.flush();
+            Shell.Screenshot.composite_to_stream(bytes, 0, 0, -1, -1, 1, null, 0, 0, 1,
+                Gio.MemoryOutputStream.new_resizable(), (o, res) => {
+                    try {
+                        const shot = Shell.Screenshot.composite_to_stream_finish(res);
+                        const data = shot.read_pixel_bytes().toArray();
+                        const channels = shot.get_n_channels();
+                        const values = [0, 1, 2].flatMap(i => [0, 1, 2].map(c => data[i * channels + c]));
+                        rwcTest.bright = (Math.max(...values) * 8 / 255).toFixed(2);
+                    } catch (e) {
+                        rwcTest.bright = e.message;
+                    }
+                });
+        });
+        global.stage.queue_redraw();
+    },
+
     // The room must come just before the effect, or its framebuffer lacks it.
     roomError(actor) {
         const names = actor.get_effects().map(e => e.get_name());

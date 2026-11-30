@@ -692,6 +692,51 @@ chk "Keep Windows Sharp: a window moving at one scale gets a buffer for it once 
   "$(wait_for '0 moving, 1 stopped' "rwcMade === null ? 'moving' :
      rwcMade + ' moving, ' + $sharp_effect._buffers.filter(b => !rwcKept.has(b)).length + ' stopped'")"
 ev "rwcClone.destroy(); 0" >/dev/null
+# HDR shows what's brighter than SDR white, which 8-bit buffers would clip (#35). The pattern window's surface is
+# told it's PQ, as an HDR video's is; HDR comes on after the window is rounded, so its buffers are made again.
+surface="($pattern).get_children()[0].get_children()[0]"
+ev "globalThis.rwcColorState = $surface.get_color_state(); 0" >/dev/null
+hdr() {
+  ev "global.context.get_debug_control().force_hdr = $1; 0" >/dev/null
+  need $1 "''+global.stage.peek_stage_views().every(v => v.color_state.required_format() === imports.gi.Clutter.EncodingRequiredFormat.FP16)" \
+    "HDR did not switch to $1"
+  $1 || return 0
+  # The app's next picture shows as PQ.
+  ev "const {Clutter} = imports.gi;
+      $surface.set_color_state(Clutter.ColorStateParams.new(global.stage.context, Clutter.Colorspace.BT2020, Clutter.TransferFunction.PQ));
+      ($pattern).metaWindow.move_resize_frame(true, 100, 100, 600 + $2, 400); ($pattern).metaWindow.raise(); 0" >/dev/null
+  need $((600 + $2)) "''+($pattern).metaWindow.get_frame_rect().width" "the pattern window did not resize"
+  sleep 1
+}
+# The middle of the pattern window, where 1 is SDR white; three pixels across hold a white stripe.
+bright() {
+  local got=
+  ev "const [x1, y1, x2, y2] = rwcTest.insideOf($pattern); rwcTest.brightness(Math.round((x1 + x2) / 2), Math.round((y1 + y2) / 2)); 0" >/dev/null
+  for _ in $(seq 50); do
+    got=$(val "''+rwcTest.bright")
+    [ "$got" != null ] && break
+    sleep 0.2
+  done
+  printf '%s' "$got"
+}
+hdr true 0
+disable_ext
+plain=$(bright)
+[ "$(val "''+($plain > 1.5)")" = true ] || { echo "FATAL: the window shows no HDR (brightness $plain)"; exit 1; }
+ev "Main.extensionManager.enableExtension('$UUID'); 0" >/dev/null
+wait_for true "$(rounded "$pattern")" >/dev/null
+same_as_plain() { val "Math.abs($1 - $plain) < 0.1 ? 'same' : '$1 for $plain'"; }
+for sharp in false true; do
+  hdr false
+  eset sharp-windows $sharp
+  wait_for $sharp "$sharp_on" >/dev/null
+  sleep 1
+  hdr true $([ $sharp = true ] && echo 2 || echo 4)
+  name=$([ $sharp = true ] && echo 'Keep Windows Sharp draws a window' || echo 'a rounded window is')
+  chk "with HDR switched on after rounding, $name as bright as without the extension" "same" "$(same_as_plain "$(bright)")"
+done
+hdr false
+ev "$surface.set_color_state(rwcColorState); 0" >/dev/null
 # Maximizing switches the effect off and on; it must not build its shader again each time, which Cogl warns of.
 for _ in $(seq 60); do
   ev "($pattern).metaWindow.maximize(); 0" >/dev/null
