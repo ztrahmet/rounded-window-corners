@@ -1,20 +1,44 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-	<defs>
-		<linearGradient id="g1" x2="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(80,-80,31.654,31.654,20,100)">
-			<stop offset="0" stop-color="#ffffff" stop-opacity=".5"/>
-			<stop offset=".2" stop-color="#ffffff" stop-opacity="1"/>
-			<stop offset=".4" stop-color="#ffffff" stop-opacity=".5"/>
-			<stop offset=".9" stop-color="#ffffff" stop-opacity="0"/>
-		</linearGradient>
-	</defs>
-	<style>
-		.s0 { fill: #e4e4e4 } 
-		.s1 { fill: #434346 } 
-		.s2 { fill: #222226 } 
-		.s3 { fill: url(#g1) } 
-	</style>
-	<path id="Shape 2" fill-rule="evenodd" class="s0" d="m113 0c8.28 0 15 6.72 15 15v98c0 8.28-6.72 15-15 15h-98c-8.28 0-15-6.72-15-15v-113z"/>
-	<path id="Shape 6" fill-rule="evenodd" class="s1" d="m110 0v50c0 33.14-26.86 60-60 60h-50v-110z"/>
-	<path id="Shape 6 copy" fill-rule="evenodd" class="s2" d="m104 0v44c0 33.14-26.86 60-60 60h-44v-104z"/>
-	<path id="Shape 7" fill-rule="evenodd" class="s3" d="m84 28c0 0 0-8 8-8 8 0 8 8 8 8v17c0 31-24 55-55 55h-17c0 0-8 0-8-8 0-8 8-8 8-8h20c19 0 36-17 36-36z"/>
+  <defs>
+    <linearGradient id="bevel-grad" x1="0" y1="0" x2="128" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#9a9996" />
+      <stop offset="0.15" stop-color="#c0bfbc" />
+      <stop offset="0.85" stop-color="#c0bfbc" />
+      <stop offset="1" stop-color="#9a9996" />
+    </linearGradient>
+
+    <linearGradient id="bg-grad" x1="0" y1="0" x2="128" y2="124" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f6f5f4" />
+      <stop offset="1" stop-color="#d5d4d0" />
+    </linearGradient>
+
+    <linearGradient id="arc-grad" x1="55" y1="51" x2="79" y2="75" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="1" />
+    </linearGradient>
+
+    <filter id="win-shadow" filterUnits="userSpaceOnUse" x="-16" y="-16" width="160" height="160">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="3.5" />
+      <feOffset dx="2" dy="3" />
+      <feComponentTransfer>
+        <feFuncA type="linear" slope="0.28" />
+      </feComponentTransfer>
+    </filter>
+
+    <clipPath id="tile-clip">
+      <rect width="128" height="124" rx="20" />
+    </clipPath>
+  </defs>
+
+  <path d="M 0 104 H 128 V 108 A 20 20 0 0 1 108 128 H 20 A 20 20 0 0 1 0 108 Z" fill="url(#bevel-grad)" />
+
+  <g clip-path="url(#tile-clip)">
+    <path d="M 105 -2 H 130 V 126 H -2 V 101 H 50 A 55 55 0 0 0 105 46 Z" fill="url(#bg-grad)" />
+    <path d="M 62 -12 H 108 V 46 A 58 58 0 0 1 50 104 H -12 V 62 Z" filter="url(#win-shadow)" />
+    <path d="M -2 -2 H 105 V 46 A 55 55 0 0 1 50 101 H -2 Z" fill="#222226" />
+    <path d="M 105 -2 V 46 A 55 55 0 0 1 50 101 H -2" fill="none" stroke="#434346" stroke-width="6" />
+    <path d="M 90 6 V 46 A 40 40 0 0 1 50 86 H 10" fill="none" stroke="url(#arc-grad)" stroke-width="14" />
+  </g>
+
+  <rect x="0.5" y="0.5" width="127" height="123" rx="19.5" fill="none" stroke="#000000" stroke-opacity="0.08" />
 </svg>
