@@ -69,8 +69,13 @@ class AppListGroup extends Adw.PreferencesGroup {
         actions.add_action(addToolkit);
         this.insert_action_group('list', actions);
 
-        const changed = [key, toolkitKey].map(k => settings.connect(`changed::${k}`, () => this._fill()));
-        this.connect('destroy', () => changed.forEach(id => settings.disconnect(id)));
+        // GTK 4's destroy only runs on dispose, which a live settings handler prevents.
+        let changed = [];
+        this.connect('map', () => {
+            changed = [key, toolkitKey].map(k => settings.connect(`changed::${k}`, () => this._fill()));
+            this._fill();
+        });
+        this.connect('unmap', () => changed.forEach(id => settings.disconnect(id)));
         this._fill();
     }
 

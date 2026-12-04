@@ -31,8 +31,13 @@ class AppsPage extends Adw.PreferencesPage {
         const refresh = () => {
             mode.selected = settings.get_boolean('use-allowlist') ? 1 : 0;
         };
-        const changed = settings.connect('changed::use-allowlist', refresh);
-        this.connect('destroy', () => settings.disconnect(changed));
+        // GTK 4's destroy only runs on dispose, which a live settings handler prevents.
+        let changed = 0;
+        this.connect('map', () => {
+            changed = settings.connect('changed::use-allowlist', refresh);
+            refresh();
+        });
+        this.connect('unmap', () => settings.disconnect(changed));
         refresh();
         mode.connect('notify::selected', () => {
             if ((mode.selected === 1) !== settings.get_boolean('use-allowlist'))

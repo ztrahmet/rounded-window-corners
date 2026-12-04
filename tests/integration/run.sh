@@ -188,7 +188,7 @@ ev "$wl.add_effect_with_name('foreign-dimmer', new imports.gi.Clutter.Brightness
 wait_for false "$(rounded "$wl")" >/dev/null
 ev "$wl.metaWindow.unmaximize(); 0" >/dev/null
 wait_for true "$(rounded "$wl")" >/dev/null
-ours=rounded-window-corners-room,rounded-window-corners,rounded-window-corners-sharp
+ours=rounded-window-corners-room,rounded-window-corners
 chk "a later offscreen effect stays after ours" "$ours,foreign-dimmer" \
   "$(val "$wl.get_effects().map(e=>e.get_name()).join()")"
 ev "$wl.remove_effect_by_name('foreign-dimmer'); 0" >/dev/null
@@ -273,6 +273,25 @@ ev "rwcTest.radii = []; Main.extensionManager.enableExtension('$UUID'); 0" >/dev
 chk "enabling draws windows with gtk.css from the start" "8" "$(wait_for 8 "[...new Set(rwcTest.radii)].join()")"
 rm -f $ROOT/config/gtk-4.0/gtk.css
 wait_for 15,15,15,15 "$radii" >/dev/null
+# Cancelling the style resolver kills an in-flight probe subprocess rather than leaving it behind.
+printf 'import GLib from "gi://GLib"; new GLib.MainLoop(null, false).run();\n' > $ROOT/slow-probe.js
+ev "const SR = rwcTest.tracker()._styles.constructor;
+    globalThis.rwcSlow = Object.create(SR.prototype);
+    rwcSlow._probeScript = '$ROOT/slow-probe.js';
+    rwcSlow._cancellable = new imports.gi.Gio.Cancellable();
+    rwcSlow._readLibadwaita(); 0" >/dev/null
+PROBE_PID=
+for _ in $(seq 25); do
+  for d in /proc/[0-9]*; do
+    [ -r "$d/cmdline" ] && tr '\0' ' ' < "$d/cmdline" 2>/dev/null | grep -q "$ROOT/slow-probe.js" && { PROBE_PID="${d#/proc/}"; break 2; }
+  done
+  sleep 0.1
+done
+ev "rwcSlow._cancellable.cancel(); delete globalThis.rwcSlow; 0" >/dev/null
+chk "cancelling the style resolver terminates its probe subprocess" "false" \
+  "$([ -n "$PROBE_PID" ] && wait_for false "''+imports.gi.GLib.file_test('/proc/$PROBE_PID', imports.gi.GLib.FileTest.EXISTS)" || echo 'not started')"
+[ -n "$PROBE_PID" ] && kill -9 "$PROBE_PID" 2>/dev/null || true
+rm -f $ROOT/slow-probe.js
 
 # libadwaita's values as the effect is given them, following the system settings.
 outline="const [, r, l]=rwcTest.effect($wl).rwcArgs; \`\${r[0]}|\${l.outlineWidth}|\${l.outlineOffset}|\${l.outlineColor.map(v=>v.toFixed(2))}\`"
@@ -419,7 +438,7 @@ x.XSetClassHint.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(Hint
 x.XCloseDisplay.argtypes = [ctypes.c_void_p]
 d = x.XOpenDisplay(None)
 x.XSetClassHint(d, int(sys.argv[1], 16), ctypes.byref(Hint(sys.argv[2].encode(), sys.argv[3].encode())))
-x.XCloseDisplay(d)' $XID "$1" "$2"; }
+x.XCloseDisplay(d)' "${3:-$XID}" "$1" "$2"; }
 X11_CLASS=($(val "const w=$x11.metaWindow; w.get_wm_class_instance()+' '+w.get_wm_class()"))
 x11_app="imports.gi.Shell.WindowTracker.get_default().get_window_app($x11.metaWindow).get_id()"
 ev "$wl.metaWindow.activate(global.get_current_time()); 0" >/dev/null
@@ -452,8 +471,28 @@ eset app-styles "{'$X11_APP': {'custom-style': <true>, 'corner-radius': <21>}}"
 chk "settings: nor take that app's style" "21,15,15" \
   "$(wait_for 21,15,15 "[$x11,$foreign,$sub].map(a=>rwcTest.effect(a).rwcArgs[1][0]).join()")"
 eset app-styles "{}"
+FOREIGN_XID=$(val "($foreign).metaWindow.get_description().split(' ')[0]")
+# Change class first, then instance: mutter 51.1 short-circuits res_name when res_class also changes.
+reclass Gjs Gjs $FOREIGN_XID
+need Gjs "($foreign).metaWindow.get_wm_class()" "the foreign dialog's WM class did not change"
+reclass org.gnome.Settings Gjs $FOREIGN_XID
+need org.gnome.Settings "($foreign).metaWindow.get_wm_class_instance()" "the foreign dialog's WM class instance did not change"
+eset blocklist "['org.gnome.Settings.desktop']"
+chk "settings: a foreign dialog matched by its WM class instance follows its own app onto the blocklist" \
+  "true,false,false" "$(wait_for true,false,false "$dialogs")"
+eset blocklist "[]"
 ev "($foreign).metaWindow.delete(global.get_current_time()); 0" >/dev/null
 need 3 "$windows" "the foreign dialog did not close"
+DISPLAY=$XDISPLAY XAUTHORITY=$XAUTH GDK_BACKEND=x11 gjs /tests/integration/clients/foreign-dialog-gtk3.js $XID gtk-app-id >/dev/null 2>&1 &
+need "$X11_APP,$X11_APP" "const d=($foreign)?.metaWindow, s=($sub)?.metaWindow, shell=imports.gi.Shell.WindowTracker.get_default();
+  d?.get_transient_for() === ($x11).metaWindow && s?.get_transient_for() === d ? [d, s].map(w => shell.get_window_app(w).get_id()).join() : 'none'" \
+  "the Shell did not give the GTK application ID foreign dialog the X11 window's app"
+eset blocklist "['org.gnome.Settings.desktop']"
+chk "settings: a foreign dialog matched by its GTK application ID follows its own app onto the blocklist" \
+  "true,false,false" "$(wait_for true,false,false "$dialogs")"
+eset blocklist "[]"
+ev "($foreign).metaWindow.delete(global.get_current_time()); 0" >/dev/null
+need 3 "$windows" "the GTK application ID foreign dialog did not close"
 
 eset custom-style true; eset corner-radius 9
 eset outline-color "'rgb(255,0,0)'"; eset outline-opacity 0.5
@@ -533,6 +572,15 @@ eset app-styles "{'$WL_APP': {'border-method': <'clip'>}}"
 chk "settings: until it sets its own" "clip,off" "$(wait_for clip,off "$borders")"
 eset app-styles "{}"
 eset toolkit-styles "{}"
+# Maximized with a hidden border, the disabled effect must not read the app's buffer on every frame.
+wait_for extend "rwcTest.effect($wl).rwcArgs[3]" >/dev/null
+ev "($wl).metaWindow.maximize(); 0" >/dev/null
+wait_for false "$(rounded "$wl")" >/dev/null
+chk "a maximized window with a hidden border does not read its buffer on damage" "0" \
+  "$(val "const a=$wl, e=rwcTest.effect(a), orig=e._setAppBlur.bind(e); let n=0;
+     e._setAppBlur=()=>{n++; return orig();}; a.emit('damaged'); a.emit('damaged'); e._setAppBlur=orig; ''+n")"
+ev "($wl).metaWindow.unmaximize(); 0" >/dev/null
+wait_for true "$(rounded "$wl")" >/dev/null
 
 # At fractional scales the app's border must stay hidden at every position (#10).
 monitor_scale="''+global.display.get_monitor_scale(0)"
@@ -580,7 +628,7 @@ chk "back at 100%: smear handling is off" "0" "$(wait_for 0 "$smear")"
 WAYLAND_DISPLAY=rwc-ci GDK_BACKEND=wayland gjs /tests/integration/clients/pattern-gtk4.js >/dev/null 2>&1 &
 pattern='global.get_window_actors().find(a=>a.metaWindow.get_title()==="rwc-pattern")'
 need true "$(rounded "$pattern")" "the pattern window did not open"
-sharp_on="''+$pattern.get_effect('rounded-window-corners-sharp').enabled"
+sharp_on="''+!!($pattern.get_effect('rounded-window-corners-sharp')?.enabled)"
 # Buffer pixels per logical pixel of the pattern window, which follows the monitor's scale once the app redraws.
 density="const t=($pattern).get_texture(); const [, w]=t.get_preferred_size(); ''+t.get_texture().get_width() / w"
 # Keeps an area of the pattern window, insideOf or previewOf, without the extension and with each effect.
@@ -627,6 +675,8 @@ eset sharp-windows true
 wait_for true "$sharp_on" >/dev/null
 sleep 1
 keep_moving moving-true
+chk "at 125%, Keep Windows Sharp sizes its moving buffer to the monitor scale" "true" \
+  "$(val "const s = rwcTest.tracker()._windows.get($pattern)._sharp; ''+(s._moving.size[0] <= s._buffers[0].size[0])")"
 eset sharp-windows false
 chk "at 125%, Keep Windows Sharp draws a moving window as without the extension" "same" \
   "$(val "const d = rwcTest.difference('moving-true', 'moving-plain'); d < 0.5 ? 'same' : 'differs by ' + d")"
@@ -785,7 +835,31 @@ cycle_overview; cycle_overview
 chk "Keep Windows Sharp: overview after overview, through the app grid, a window keeps its buffers" "kept" \
   "$(val "const fresh = $sharp_effect._buffers.filter(b => !rwcKept.has(b)).length;
      fresh ? fresh + ' new buffers' : 'kept'")"
+# Updating a uniform on the disabled plain effect must not mark Keep Windows Sharp dirty.
+ev "const a=$pattern, e=rwcTest.effect(a), s=$sharp_effect;
+    const origFill=s._fill.bind(s), oldSmear=e._uniforms.get('smear')[0];
+    globalThis.rwcDirtied='pending';
+    let dirtied=false;
+    s._fill=(node, buf, ...rest)=>{if(buf.stale)dirtied=true; return origFill(node, buf, ...rest);};
+    const id=global.stage.connect('after-paint', ()=>{
+      global.stage.disconnect(id); s._fill=origFill; e._setUniform('smear', [oldSmear]); rwcDirtied=''+dirtied;
+    });
+    e._setUniform('smear', [oldSmear ? 0 : 1]); global.stage.queue_redraw(); 0" >/dev/null
+chk "Keep Windows Sharp: a disabled plain effect uniform update does not dirty it" "false" \
+  "$(wait_for false "rwcDirtied")"
+# Continuous repainting after leaving the overview still drops unused buffers once KEEP_USEC has passed.
+ev "const a = $pattern, s = $sharp_effect;
+    globalThis.rwcPruned = 'pending';
+    const timeline = new imports.gi.Clutter.Timeline({duration: 2500, actor: global.stage});
+    timeline.connect('new-frame', () => a.queue_redraw());
+    timeline.connect('completed', () => { rwcPruned = \`\${s._buffers.length}|\${s._moving !== null}\`; });
+    globalThis.rwcTimeline = timeline;
+    timeline.start(); 0" >/dev/null
+chk "Keep Windows Sharp: continuous repainting drops unused buffers" "1|false" \
+  "$(wait_for '1|false' "rwcPruned")"
 eset sharp-windows false
+chk "Keep Windows Sharp: switching it off removes its effect" "false" \
+  "$(wait_for false "''+!!($pattern.get_effect('rounded-window-corners-sharp'))")"
 ev "($pattern).metaWindow.delete(global.get_current_time()); 0" >/dev/null
 need false "''+!!($pattern)" "the pattern window did not close"
 
@@ -936,6 +1010,17 @@ chk "opening the preferences leaves the stored values alone" "'#ffffff'|'red'|{'
 gset --schemadir $EXT/schemas reset-recursively $SCHEMA
 ev "$prefs.metaWindow.delete(global.get_current_time()); 0" >/dev/null
 need false "''+!!($prefs)" "the preferences did not close"
+gs_res=$(for f in /usr/share/gnome-shell/org.gnome.Shell.Extensions.src.gresource \
+  /nix/store/*gnome-shell-51*/share/gnome-shell/org.gnome.Shell.Extensions.src.gresource; do
+  [ -f "$f" ] && { printf '%s' "$f"; break; }
+done)
+shew_dir=$(for d in "${gs_res%/share/gnome-shell/*}"/lib*/gnome-shell/girepository-1.0; do
+  [ -d "$d" ] && { printf '%s' "$d"; break; }
+done)
+chk "closing a subpage and the preferences disconnects every settings handler" "true, 0 popped, 0 closed" \
+  "$(WAYLAND_DISPLAY=rwc-ci DBUS_SESSION_BUS_ADDRESS=$BUS \
+    GI_TYPELIB_PATH="$shew_dir${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}" \
+    gjs -m "$HERE/clients/prefs-lifecycle.js" "$EXT" "$gs_res" 2>/dev/null)"
 
 chk "what the effect read from its window matched the window whenever it was drawn" "ok" \
   "$(val "global.stage.disconnect(rwcInputsHook); rwcInputs || 'ok'")"
