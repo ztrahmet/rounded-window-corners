@@ -10,6 +10,13 @@ const rwcTest = {
     isX11: actor => actor.metaWindow.get_client_type() === Meta.WindowClientType.X11,
     isAdwaita: actor => /adwaita/i.test(actor.metaWindow.get_wm_class() || ''),
 
+    // Mutter 48 took Meta.MaximizeFlags on maximize()/unmaximize(); mutter 49+ replaced them with 0-arg methods.
+    maximize: win => win.set_maximize_flags ? win.maximize() : win.maximize(Meta.MaximizeFlags.BOTH),
+    unmaximize: win => win.set_maximize_flags ? win.unmaximize() : win.unmaximize(Meta.MaximizeFlags.BOTH),
+    tile: win => win.set_maximize_flags
+        ? win.set_maximize_flags(Meta.MaximizeFlags.VERTICAL)
+        : win.maximize(Meta.MaximizeFlags.VERTICAL),
+
     shouldRound(actor) {
         const win = actor.metaWindow;
         return win.get_window_type() === Meta.WindowType.NORMAL && !rwcTest.isAdwaita(actor) &&
@@ -296,7 +303,7 @@ const rwcTest = {
             global.stage.disconnect(id);
             // A blit keeps the frame's floats, and a draw scales them into bytes, up to 8 times SDR white.
             const context = global.stage.context.get_backend().get_cogl_context();
-            const floats = Cogl.Texture2D.new_with_format(context, 3, 1, Cogl.PixelFormat.RGBA_FP_16161616_PRE);
+            const floats = Cogl.Texture2D.new_with_format(context, 3, 1, Cogl.PixelFormat.RGBX_FP_16161616);
             const copy = Cogl.Offscreen.new_with_texture(floats);
             copy.allocate();
             view.get_framebuffer().blit(copy, x, y, 0, 0, 3, 1);

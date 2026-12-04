@@ -15,7 +15,7 @@ glib-compile-schemas --strict $EXT/schemas
 
 # Flips unsafe mode so the harness can drive the shell over D-Bus.
 H=$ROOT/data/gnome-shell/extensions/rwc-test-helper@local; mkdir -p $H
-printf '%s\n' '{"name":"RWC Test Helper","description":"Test only.","uuid":"rwc-test-helper@local","shell-version":["51"]}' > $H/metadata.json
+printf '%s\n' '{"name":"RWC Test Helper","description":"Test only.","uuid":"rwc-test-helper@local","shell-version":["48","49","50","51"]}' > $H/metadata.json
 cat > $H/extension.js <<'JS'
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 export default class TestHelper extends Extension {
@@ -32,6 +32,7 @@ dbus-run-session -- bash -c '
   gsettings set org.gnome.shell enabled-extensions "[\"rounded-window-corners@ztrahmet.github.io\",\"rwc-test-helper@local\"]"
   gsettings set org.gnome.desktop.background picture-uri ""
   gsettings set org.gnome.desktop.interface enable-animations false
+  gsettings set org.gnome.mutter experimental-features "[\"scale-monitor-framebuffer\"]" 2>/dev/null || true
   exec gnome-shell --headless --virtual-monitor 1440x900 --wayland-display=rwc-ci
 ' > $ROOT/log/shell.log 2>&1 &
 
@@ -163,10 +164,10 @@ chk "X11: effect on the window actor, not its surface" "true|0" \
 for kind in Wayland X11; do
   a=$wl; [ $kind = X11 ] && a=$x11
   chk "$kind: maximizing keeps the rounding until the app redraws" "true" \
-    "$(val "$a.metaWindow.maximize(); $(rounded "$a")")"
+    "$(val "rwcTest.maximize($a.metaWindow); $(rounded "$a")")"
   chk "$kind: maximized: effect off" "false" "$(wait_for false "$(rounded "$a")")"
   chk "$kind: unmaximizing stays square until the app redraws" "false" \
-    "$(val "$a.metaWindow.unmaximize(); $(rounded "$a")")"
+    "$(val "rwcTest.unmaximize($a.metaWindow); $(rounded "$a")")"
   chk "$kind: unmaximized: effect restored at the right bounds" "true|ok" \
     "$(wait_for 'true|ok' "$(rounded "$a")+'|'+(rwcTest.boundsError($a) || 'ok')")"
 done
@@ -184,9 +185,9 @@ chk "unfullscreen: effect restored" "true" "$(wait_for true "$(rounded "$wl")")"
 
 # An offscreen effect added later, like the Shell's dimmer, must come after ours or it cuts the shadow.
 ev "$wl.add_effect_with_name('foreign-dimmer', new imports.gi.Clutter.BrightnessContrastEffect());
-    $wl.metaWindow.maximize(); 0" >/dev/null
+    rwcTest.maximize($wl.metaWindow); 0" >/dev/null
 wait_for false "$(rounded "$wl")" >/dev/null
-ev "$wl.metaWindow.unmaximize(); 0" >/dev/null
+ev "rwcTest.unmaximize($wl.metaWindow); 0" >/dev/null
 wait_for true "$(rounded "$wl")" >/dev/null
 ours=rounded-window-corners-room,rounded-window-corners
 chk "a later offscreen effect stays after ours" "$ours,foreign-dimmer" \
@@ -362,24 +363,24 @@ chk "settings: and turned off, leaves it alone again" "true,true,false" "$(wait_
 # Tiled and maximized windows take libadwaita's look for them: square, no outline, and only a 1 px line around a tiled
 # window; maximized, nothing, so no effect at all.
 look="(() => { const a = rwcTest.effect($wl).rwcArgs; return a[1][0] + '|' + a[2].outlineWidth + '|' + a[2].slots.filter(s => s.color[3] > 0).map(s => s.shape.join(' ')).join(); })()"
-ev "$wl.metaWindow.set_maximize_flags(Meta.MaximizeFlags.VERTICAL); 0" >/dev/null
+ev "rwcTest.tile($wl.metaWindow); 0" >/dev/null
 chk "a tiled window is square, with libadwaita's line for its outline and shadow" "true|0|0|0 0 1 0" \
   "$(wait_for 'true|0|0|0 0 1 0' "$(rounded "$wl")+'|'+$look")"
 printf 'window.csd.tiled, window.csd.tiled-left { --window-radius: 6px; }\n' > $ROOT/config/gtk-4.0/gtk.css
 chk "gtk.css can round tiled windows" "true|6|0|0 0 1 0" "$(wait_for 'true|6|0|0 0 1 0' "$(rounded "$wl")+'|'+$look")"
 rm -f $ROOT/config/gtk-4.0/gtk.css
-ev "$wl.metaWindow.maximize(); 0" >/dev/null
+ev "rwcTest.maximize($wl.metaWindow); 0" >/dev/null
 chk "a maximized window has no effect" "false" "$(wait_for false "$(rounded "$wl")")"
 eset round-maximized true
 chk "settings: a maximized window stays rounded, without an outline or shadow" "true|15|0|" \
   "$(wait_for 'true|15|0|' "$(rounded "$wl")+'|'+$look")"
-ev "$wl.metaWindow.set_maximize_flags(Meta.MaximizeFlags.VERTICAL); $wl.metaWindow.unmaximize(); $wl.metaWindow.set_maximize_flags(Meta.MaximizeFlags.VERTICAL); 0" >/dev/null
+ev "rwcTest.tile($wl.metaWindow); rwcTest.unmaximize($wl.metaWindow); rwcTest.tile($wl.metaWindow); 0" >/dev/null
 chk "settings: a tiled window stays rounded, with libadwaita's line" "true|15|0|0 0 1 0" \
   "$(wait_for 'true|15|0|0 0 1 0' "$(rounded "$wl")+'|'+$look")"
-ev "$wl.metaWindow.maximize(); 0" >/dev/null
+ev "rwcTest.maximize($wl.metaWindow); 0" >/dev/null
 eset round-maximized false
 chk "settings: and turned off, a maximized window loses it again" "false" "$(wait_for false "$(rounded "$wl")")"
-ev "$wl.metaWindow.unmaximize(); 0" >/dev/null
+ev "rwcTest.unmaximize($wl.metaWindow); 0" >/dev/null
 wait_for true "$(rounded "$wl")" >/dev/null
 
 # Shows or hides the overview and waits until it is still: true when shown, false when hidden.
@@ -574,12 +575,12 @@ eset app-styles "{}"
 eset toolkit-styles "{}"
 # Maximized with a hidden border, the disabled effect must not read the app's buffer on every frame.
 wait_for extend "rwcTest.effect($wl).rwcArgs[3]" >/dev/null
-ev "($wl).metaWindow.maximize(); 0" >/dev/null
+ev "rwcTest.maximize(($wl).metaWindow); 0" >/dev/null
 wait_for false "$(rounded "$wl")" >/dev/null
 chk "a maximized window with a hidden border does not read its buffer on damage" "0" \
   "$(val "const a=$wl, e=rwcTest.effect(a), orig=e._setAppBlur.bind(e); let n=0;
      e._setAppBlur=()=>{n++; return orig();}; a.emit('damaged'); a.emit('damaged'); e._setAppBlur=orig; ''+n")"
-ev "($wl).metaWindow.unmaximize(); 0" >/dev/null
+ev "rwcTest.unmaximize(($wl).metaWindow); 0" >/dev/null
 wait_for true "$(rounded "$wl")" >/dev/null
 
 # At fractional scales the app's border must stay hidden at every position (#10).
@@ -750,6 +751,11 @@ hdr() {
   ev "global.context.get_debug_control().force_hdr = $1; 0" >/dev/null
   need $1 "''+global.stage.peek_stage_views().every(v => v.color_state.required_format() === imports.gi.Clutter.EncodingRequiredFormat.FP16)" \
     "HDR did not switch to $1"
+  # Reconfiguring monitors on force_hdr reverts a temporary scale on GNOME 48-49.
+  if [ "$(val "$monitor_scale")" != 1 ]; then
+    ev "rwcTest.setScale(1); 0" >/dev/null
+    wait_for 1 "$monitor_scale" >/dev/null
+  fi
   $1 || return 0
   # The app's next picture shows as PQ.
   ev "const {Clutter} = imports.gi;
@@ -772,7 +778,9 @@ bright() {
 hdr true 0
 disable_ext
 plain=$(bright)
-[ "$(val "''+($plain > 1.5)")" = true ] || { echo "FATAL: the window shows no HDR (brightness $plain)"; exit 1; }
+# Mutter 48 blends HDR in linear (1.0 = peak, 0.02 = SDR white); 49+ puts SDR white at 1.0 (peak > 5).
+min_hdr=$(val "const v = global.stage.peek_stage_views()[0]; ''+(v.color_state.equals(v.color_state.get_blending(true)) ? 0.5 : 1.5)")
+[ "$(val "''+($plain > $min_hdr)")" = true ] || { echo "FATAL: the window shows no HDR (brightness $plain)"; exit 1; }
 ev "Main.extensionManager.enableExtension('$UUID'); 0" >/dev/null
 wait_for true "$(rounded "$pattern")" >/dev/null
 same_as_plain() { val "Math.abs($1 - $plain) < 0.1 ? 'same' : '$1 for $plain'"; }
@@ -799,9 +807,9 @@ chk "Keep Windows Sharp: a window saved on its own is as the effect draws it" "s
   "$(val "const d = rwcTest.difference('window-true', 'window-false'); d < 1 ? 'same' : 'differs by ' + d")"
 # Maximizing switches the effect off and on; it must not build its shader again each time, which Cogl warns of.
 for _ in $(seq 60); do
-  ev "($pattern).metaWindow.maximize(); 0" >/dev/null
+  ev "rwcTest.maximize(($pattern).metaWindow); 0" >/dev/null
   wait_for false "$sharp_on" >/dev/null
-  ev "($pattern).metaWindow.unmaximize(); 0" >/dev/null
+  ev "rwcTest.unmaximize(($pattern).metaWindow); 0" >/dev/null
   wait_for true "$sharp_on" >/dev/null
   sleep 0.1
 done
@@ -966,7 +974,7 @@ fi
 open_wl; open_wl; open_x11
 need 6 "$windows" "the stress windows did not open"
 for _ in $(seq 10); do
-  ev 'for (const a of global.get_window_actors()) { a.metaWindow.maximize(); a.metaWindow.unmaximize(); } 0' >/dev/null
+  ev 'for (const a of global.get_window_actors()) { rwcTest.maximize(a.metaWindow); rwcTest.unmaximize(a.metaWindow); } 0' >/dev/null
 done
 for i in $(seq 10); do
   ev "for (const a of global.get_window_actors().filter(rwcTest.isX11)) a.metaWindow.move_resize_frame(true, 100, 100, $((500 + i * 30)), $((400 + i * 20))); 0" >/dev/null
@@ -1001,6 +1009,8 @@ prefs='global.get_window_actors().find(a=>a.metaWindow.get_wm_class()==="org.gno
 # The preferences must show these without writing them back: colors spelled unlike GTK, a style that inherits the
 # border, and a custom style switch never used.
 eset outline-color "'#ffffff'"; eset shadow-color "'red'"; eset toolkit-styles "{'gtk3': {}}"
+DBUS_SESSION_BUS_ADDRESS=$BUS gdbus call --session -d org.freedesktop.DBus -o /org/freedesktop/DBus \
+  -m org.freedesktop.DBus.UpdateActivationEnvironment '{"WAYLAND_DISPLAY": "rwc-ci"}' >/dev/null
 DBUS_SESSION_BUS_ADDRESS=$BUS gnome-extensions prefs $UUID >/dev/null 2>&1
 name=$(val "Main.extensionManager.lookup('$UUID').metadata.name")
 chk "the preferences open" "$name" "$(wait_for "$name" "($prefs)?.metaWindow.get_title() ?? 'no window'")"
@@ -1011,7 +1021,7 @@ gset --schemadir $EXT/schemas reset-recursively $SCHEMA
 ev "$prefs.metaWindow.delete(global.get_current_time()); 0" >/dev/null
 need false "''+!!($prefs)" "the preferences did not close"
 gs_res=$(for f in /usr/share/gnome-shell/org.gnome.Shell.Extensions.src.gresource \
-  /nix/store/*gnome-shell-51*/share/gnome-shell/org.gnome.Shell.Extensions.src.gresource; do
+  /nix/store/*gnome-shell-[45][0189]*/share/gnome-shell/org.gnome.Shell.Extensions.src.gresource; do
   [ -f "$f" ] && { printf '%s' "$f"; break; }
 done)
 shew_dir=$(for d in "${gs_res%/share/gnome-shell/*}"/lib*/gnome-shell/girepository-1.0; do

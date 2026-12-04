@@ -25,6 +25,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - {fedora: '42', gnome: '48'}
+          - {fedora: '43', gnome: '49'}
+          - {fedora: '44', gnome: '50'}
           - {fedora: '45', gnome: '51'}
     steps:
       - uses: actions/checkout@v7
