@@ -2,6 +2,9 @@
 ARG FEDORA=45
 FROM registry.fedoraproject.org/fedora:${FEDORA}
 
+# Archive mirrors for older Fedora releases can be slow or unresponsive.
+RUN printf 'fastestmirror=True\ntimeout=10\nminrate=100k\n' >> /etc/dnf/dnf.conf
+
 RUN dnf install -y --setopt=install_weak_deps=False \
         gnome-shell mesa-dri-drivers dbus-daemon \
         libadwaita-demo procps-ng zip unzip xprop python3 \
