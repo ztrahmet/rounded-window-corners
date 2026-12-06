@@ -324,6 +324,10 @@ chk "libadwaita's computed accent color reaches the effect" "15|1|-1|0.00,0.44,0
 printf 'window { outline-color: @accent_color; }\n' > $ROOT/config/gtk-4.0/gtk.css
 chk "the desktop's accent_color reaches the effect" "15|1|-1|0.13,0.56,0.64,1.00" "$(wait_for '15|1|-1|0.13,0.56,0.64,1.00' "$outline")"
 gset reset org.gnome.desktop.interface accent-color
+# libadwaita's palette is only in its own stylesheet, whose files differ between its versions.
+printf 'window { outline-color: var(--brown-3); }\n' > $ROOT/config/gtk-4.0/gtk.css
+chk "libadwaita's palette reaches the effect" "15|1|-1|0.60,0.42,0.27,1.00" \
+  "$(wait_for '15|1|-1|0.60,0.42,0.27,1.00' "$outline")"
 
 printf 'window { box-shadow: 0 3px 9px 1px rgba(0,0,0,.5), 0 0 0 1px rgba(0,0,0,.75); }\n' > $ROOT/config/gtk-4.0/gtk.css
 layers="rwcTest.effect($wl).rwcArgs[2].slots.filter(s => s.color[3] > 0).map(s => s.shape.join(' ')).join('|')"
