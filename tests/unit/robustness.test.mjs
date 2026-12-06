@@ -16,9 +16,9 @@ function random(seed) {
 }
 
 const SELECTORS = [
-    'window.csd', 'window.csd:backdrop', ':root', 'window', '*', 'window.csd.maximized', 'headerbar', '.csd', 'window:dir(ltr)',
-    'window:not(.solid-csd)', 'window:not(', 'window > .csd', ':not(:backdrop)', 'window.csd, headerbar',
-    'window:not(headerbar)', 'window:not(:not(.csd))',
+    'window.csd', 'window.csd:backdrop', ':root', 'window', '*', 'window.csd.maximized', 'headerbar', '.csd',
+    'window:dir(ltr)', 'window:not(.solid-csd)', 'window:not(', 'window > .csd', ':not(:backdrop)',
+    'window.csd, headerbar', 'window:not(headerbar)', 'window:not(:not(.csd))',
 ];
 const PROPERTIES = [
     'border-radius', 'border-top-left-radius', 'outline', 'outline-width', 'outline-color', 'outline-offset',
@@ -33,13 +33,18 @@ const VALUES = [
     'transparent', 'white', 'red', 'color-mix(in srgb, white 700%, transparent)', 'color-mix(in srgb, transparent, @x)',
     'alpha(@x, 0.5)', ',', '@x', '@y', 'initial', 'unset', 'var(--y, var(--x))', '-4px',
     'oklab(from @x min(l, 0.5) a b)', 'oklch(0.7 0.15 250)', 'color-mix(in oklch longer hue, red 30%, @x)',
-    'hsl(from @x h s calc(l * 3))', 'rgb(from @x calc(r * 9) g b / calc(alpha * 4))', 'shade(@x, 9)', 'mix(@x, red, -2)',
-    'calc(4px * 2)', 'max(1px, -9px)', 'calc(1px / 0)', 'oklab(50% 900% -900%)', 'hwb(30 90% 90%)', ':dir(rtl)',
+    'hsl(from @x h s calc(l * 3))', 'rgb(from @x calc(r * 9) g b / calc(alpha * 4))', 'shade(@x, 9)',
+    'mix(@x, red, -2)', 'calc(4px * 2)', 'max(1px, -9px)', 'calc(1px / 0)', 'oklab(50% 900% -900%)', 'hwb(30 90% 90%)',
+    ':dir(rtl)',
 ];
 const JUNK = ['{', '}', ':', ';', '(', ')', '"', "'", '/*', '*/', '@media', '(prefers-color-scheme: dark)', '@import',
     '@define-color x red;', '@define-color y @x;', '@define-color x @y;'];
 const colorName = name => name.toLowerCase() === 'red' ? [1, 0, 0, 1] : null;
-const ENVS = [{dark: false, highContrast: false, rtl: false, colorName}, {dark: true, highContrast: true, rtl: true, colorName}];
+const ENVS = [
+    {dark: false, highContrast: false, rtl: false, colorName},
+    {dark: true, highContrast: true, rtl: true, colorName},
+];
+const MEDIA = ['(prefers-color-scheme: dark)', '(prefers-contrast: more)'];
 
 const inUnitRange = c => Array.isArray(c) && c.length === 4 && c.every(v => Number.isFinite(v) && v >= 0 && v <= 1);
 
@@ -54,7 +59,7 @@ function stylesheet(next) {
             declarations.push(`${pick(PROPERTIES)}: ${value}`);
         }
         const rule = `${pick(SELECTORS)} { ${declarations.join('; ')} }`;
-        parts.push(next() < 0.2 ? `@media ${pick(['(prefers-color-scheme: dark)', '(prefers-contrast: more)'])} { ${rule} }` : rule);
+        parts.push(next() < 0.2 ? `@media ${pick(MEDIA)} { ${rule} }` : rule);
         if (next() < 0.3)
             parts.push(pick(JUNK));
     }
@@ -109,7 +114,9 @@ test('a large stylesheet still parses quickly', () => {
     const rule = `
         :root { --window-radius: 15px; }
         window.csd { border-radius: var(--window-radius); outline: 1px solid RGB(255 255 255/7%); }
-        @media (prefers-color-scheme: dark) { window.csd { box-shadow: 0 1px 3px 3px transparent, 0 2px 8px 2px rgba(0,0,0,0.13); } }
+        @media (prefers-color-scheme: dark) {
+            window.csd { box-shadow: 0 1px 3px 3px transparent, 0 2px 8px 2px rgba(0,0,0,0.13); }
+        }
         button.flat:hover:not(:disabled) { background-color: color-mix(in srgb, currentColor 7%, transparent); }
         /* a comment with { braces } and "quotes" */
         .card > row:selected label { color: #3584e4; }`;

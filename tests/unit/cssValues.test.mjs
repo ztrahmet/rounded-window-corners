@@ -6,7 +6,8 @@ import {evaluate, parseColor, parseLength} from './cssValues.js';
 const NAMES = new Map([
     ['white', [1, 1, 1, 1]], ['black', [0, 0, 0, 1]], ['red', [1, 0, 0, 1]], ['blue', [0, 0, 1, 1]],
     ['lime', [0, 1, 0, 1]], ['green', [0, 128 / 255, 0, 1]],
-    ['@accent_bg_color', [0x35 / 255, 0x84 / 255, 0xe4 / 255, 1]], ['@window_bg_color', [0xfa / 255, 0xfa / 255, 0xfb / 255, 1]],
+    ['@accent_bg_color', [0x35 / 255, 0x84 / 255, 0xe4 / 255, 1]],
+    ['@window_bg_color', [0xfa / 255, 0xfa / 255, 0xfb / 255, 1]],
 ]);
 const CURRENT = [0.1, 0.2, 0.3, 1];
 const names = name => name.toLowerCase() === 'currentcolor' ? CURRENT : NAMES.get(name.toLowerCase()) ?? null;

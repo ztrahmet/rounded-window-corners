@@ -11,7 +11,7 @@ import {FALLBACK_CSS, parseStylesheet, readWindowStyle} from '../../lib/cssParse
 // The first call loads the library, which registers its resources.
 const version = `${Adw.get_major_version()}.${Adw.get_minor_version()}.${Adw.get_micro_version()}`;
 
-// The resource tools/adw-probe.js reads. libadwaita has moved it before, so report rather than fail.
+// What tools/adw-probe.js reads from libadwaita 1.9 on. libadwaita has moved it before, so report rather than fail.
 const RESOURCE = '/org/gnome/Adwaita/styles/gtk.css';
 let bytes;
 try {
@@ -20,7 +20,7 @@ try {
     const available = Gio.resources_enumerate_children(
         '/org/gnome/Adwaita/styles/', Gio.ResourceLookupFlags.NONE).join(', ');
     print(`libadwaita ${version}`);
-    print(`  SKIP  ${RESOURCE} does not exist, so the extension uses FALLBACK_CSS.`);
+    print(`  SKIP  ${RESOURCE} does not exist.`);
     print(`        Available here: ${available}`);
     imports.system.exit(0);
 }

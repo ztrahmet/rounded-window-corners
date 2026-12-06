@@ -15,7 +15,10 @@ glib-compile-schemas --strict $EXT/schemas
 
 # Flips unsafe mode so the harness can drive the shell over D-Bus.
 H=$ROOT/data/gnome-shell/extensions/rwc-test-helper@local; mkdir -p $H
-printf '%s\n' '{"name":"RWC Test Helper","description":"Test only.","uuid":"rwc-test-helper@local","shell-version":["48","49","50","51"]}' > $H/metadata.json
+cat > $H/metadata.json <<'JSON'
+{"name": "RWC Test Helper", "description": "Test only.", "uuid": "rwc-test-helper@local",
+ "shell-version": ["48", "49", "50", "51"]}
+JSON
 cat > $H/extension.js <<'JS'
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 export default class TestHelper extends Extension {
@@ -27,9 +30,9 @@ JS
 export XDG_CONFIG_HOME=$ROOT/config XDG_DATA_HOME=$ROOT/data XDG_CACHE_HOME=$ROOT/cache
 export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/1000}
 
-dbus-run-session -- bash -c '
+EXTENSIONS="['$UUID', 'rwc-test-helper@local']" dbus-run-session -- bash -c '
   gsettings set org.gnome.shell disable-user-extensions false
-  gsettings set org.gnome.shell enabled-extensions "[\"rounded-window-corners@ztrahmet.github.io\",\"rwc-test-helper@local\"]"
+  gsettings set org.gnome.shell enabled-extensions "$EXTENSIONS"
   gsettings set org.gnome.desktop.background picture-uri ""
   gsettings set org.gnome.desktop.interface enable-animations false
   gsettings set org.gnome.mutter experimental-features "[\"scale-monitor-framebuffer\"]" 2>/dev/null || true
@@ -85,7 +88,8 @@ measure() {
 }
 
 # Test windows: Wayland GTK3, XWayland GTK3, libadwaita.
-wl='global.get_window_actors().find(a=>a.metaWindow.get_client_type()!==Meta.WindowClientType.X11 && /rwc|gjs/i.test(a.metaWindow.get_wm_class()||""))'
+wl='global.get_window_actors().find(a=>a.metaWindow.get_client_type()!==Meta.WindowClientType.X11 &&
+  /rwc|gjs/i.test(a.metaWindow.get_wm_class()||""))'
 x11='global.get_window_actors().find(a=>a.metaWindow.get_client_type()===Meta.WindowClientType.X11)'
 adw='global.get_window_actors().find(a=>/adwaita/i.test(a.metaWindow.get_wm_class()||""))'
 windows='""+global.get_window_actors().length'
@@ -106,7 +110,8 @@ fi
 chk "extension enables cleanly" "1|none" \
   "$(wait_for '1|none' "const e=Main.extensionManager.lookup('$UUID'); \`\${e.state}|\${e.error||'none'}\`")"
 
-# Re-sync while the new windows are still being probed, as a style change can; the libadwaita window must still be left alone.
+# Re-sync while the new windows are still being probed, as a style change can; the libadwaita window must still be
+# left alone.
 ev "globalThis.rwcHook = global.display.connect('window-created', () => rwcTest.tracker()._syncAll()); 0" >/dev/null
 
 CLIENT=/tests/integration/clients/bordered-gtk3.js
@@ -119,7 +124,8 @@ open_x11() { DISPLAY=$XDISPLAY XAUTHORITY=$XAUTH GDK_BACKEND=x11 gjs $CLIENT >/d
 open_x11
 need 3 "$windows" "the test windows did not open"
 ev 'global.display.disconnect(rwcHook); Main.overview.hide(); 0' >/dev/null
-echo "  windows: $(val 'global.get_window_actors().map(a=>a.metaWindow.get_wm_class()+"/"+(a.metaWindow.get_client_type()===Meta.WindowClientType.X11?"x11":"wl")).join(" ")')"
+echo "  windows: $(val 'global.get_window_actors().map(a=>a.metaWindow.get_wm_class()+"/"+
+  (a.metaWindow.get_client_type()===Meta.WindowClientType.X11?"x11":"wl")).join(" ")')"
 
 chk "non-libadwaita window is rounded" "true" "$(wait_for true "$(rounded "$wl")")"
 chk "X11 window is rounded" "true" "$(wait_for true "$(rounded "$x11")")"
@@ -141,7 +147,8 @@ ev "globalThis.rwcInputs = '';
 # Popups are never rounded, so they are neither probed nor tracked.
 ev "globalThis.rwcPopups = [];
     globalThis.rwcHook = global.display.connect('window-created', (d, w) =>
-      rwcPopups.push(\`\${w.get_window_type() === Meta.WindowType.NORMAL}/\${rwcTest.tracker()._windows.has(w.get_compositor_private())}\`)); 0" >/dev/null
+      rwcPopups.push(\`\${w.get_window_type() === Meta.WindowType.NORMAL}/\${
+        rwcTest.tracker()._windows.has(w.get_compositor_private())}\`)); 0" >/dev/null
 POPOVER=/tests/integration/clients/popover-gtk4.js
 WAYLAND_DISPLAY=rwc-ci GDK_BACKEND=wayland gjs $POPOVER >/dev/null 2>&1 &
 DISPLAY=$XDISPLAY XAUTHORITY=$XAUTH GDK_BACKEND=x11 gjs $POPOVER >/dev/null 2>&1 &
@@ -153,7 +160,8 @@ ev 'global.get_window_actors().filter(a => a.metaWindow.get_title() === "rwc-pop
     .forEach(a => a.metaWindow.delete(global.get_current_time())); 0' >/dev/null
 need 3 "$windows" "the popover windows did not close"
 
-ev "rwcTest.spy(rwcTest.effect($wl)); const t = rwcTest.tracker(); t._windows.forEach(w => w && (w._updated = [])); t._syncAll(); 0" >/dev/null
+ev "rwcTest.spy(rwcTest.effect($wl)); const t = rwcTest.tracker(); t._windows.forEach(w => w && (w._updated = []));
+    t._syncAll(); 0" >/dev/null
 chk "Wayland: effect bounds match the window frame" "ok" "$(wait_for ok "rwcTest.boundsError($wl) || 'ok'")"
 chk "X11: effect bounds match the window frame" "ok" "$(wait_for ok "rwcTest.boundsError($x11) || 'ok'")"
 # On X11 the effect goes on the window actor too, so it replaces mutter's own shadow.
@@ -176,7 +184,8 @@ chk "fullscreen keeps the rounding until the app redraws" "true" \
 chk "fullscreen: effect off" "false" "$(wait_for false "$(rounded "$wl")")"
 # mutter only scans a fullscreen window out directly when its paint box is the monitor.
 chk "fullscreen: the paint box is the monitor" "ok" \
-  "$(val "const a=$wl; const [, b]=a.get_paint_box(); const m=global.display.get_monitor_geometry(a.metaWindow.get_monitor());
+  "$(val "const a=$wl; const [, b]=a.get_paint_box();
+     const m=global.display.get_monitor_geometry(a.metaWindow.get_monitor());
      const box=[b.x1, b.y1, b.x2, b.y2].map(Math.round);
      ''+box === ''+[m.x, m.y, m.x + m.width, m.y + m.height] ? 'ok' : ''+box")"
 chk "leaving fullscreen stays square until the app redraws" "false" \
@@ -237,9 +246,11 @@ chk "Wayland: bounds follow a resize" "ok" "$(wait_for ok "rwcTest.boundsError($
 ev "$wl.metaWindow.activate(global.get_current_time()); 0" >/dev/null
 wait_for false "''+$x11.metaWindow.appearsFocused" >/dev/null
 XID=$(val "$x11.metaWindow.get_description().split(' ')[0]")
-retype() { DISPLAY=$XDISPLAY XAUTHORITY=$XAUTH xprop -id $XID -f _NET_WM_WINDOW_TYPE 32a -set _NET_WM_WINDOW_TYPE _NET_WM_WINDOW_TYPE_$1; }
+retype() { DISPLAY=$XDISPLAY XAUTHORITY=$XAUTH xprop -id $XID -f _NET_WM_WINDOW_TYPE 32a \
+        -set _NET_WM_WINDOW_TYPE _NET_WM_WINDOW_TYPE_$1; }
 retype UTILITY
-chk "X11: an unfocused window that becomes a utility window is not rounded" "false" "$(wait_for false "$(rounded "$x11")")"
+chk "X11: an unfocused window that becomes a utility window is not rounded" "false" \
+  "$(wait_for false "$(rounded "$x11")")"
 retype NORMAL
 chk "X11: it is rounded again once it becomes a normal window" "true" "$(wait_for true "$(rounded "$x11")")"
 
@@ -262,7 +273,8 @@ chk "each corner keeps its own radius" "20,20,0,0" "$(wait_for 20,20,0,0 "$radii
 rm -f $ROOT/config/gtk-4.0/gtk.css
 chk "removing it restores libadwaita's radius" "15,15,15,15" "$(wait_for 15,15,15,15 "$radii")"
 # A save reloads the style once, and touching the file doesn't.
-ev "globalThis.rwcReloads = 0; const r = rwcTest.tracker()._styles; const reload = r._reload.bind(r); r._reload = () => { rwcReloads++; return reload(); }; 0" >/dev/null
+ev "globalThis.rwcReloads = 0; const r = rwcTest.tracker()._styles; const reload = r._reload.bind(r);
+    r._reload = () => { rwcReloads++; return reload(); }; 0" >/dev/null
 printf 'window.csd { border-radius: 8px; }\n' > $ROOT/config/gtk-4.0/gtk.css
 wait_for 8,8,8,8 "$radii" >/dev/null
 touch $ROOT/config/gtk-4.0/gtk.css
@@ -284,54 +296,69 @@ ev "const SR = rwcTest.tracker()._styles.constructor;
 PROBE_PID=
 for _ in $(seq 25); do
   for d in /proc/[0-9]*; do
-    [ -r "$d/cmdline" ] && tr '\0' ' ' < "$d/cmdline" 2>/dev/null | grep -q "$ROOT/slow-probe.js" && { PROBE_PID="${d#/proc/}"; break 2; }
+    [ -r "$d/cmdline" ] && tr '\0' ' ' < "$d/cmdline" 2>/dev/null | grep -q "$ROOT/slow-probe.js" &&
+      { PROBE_PID="${d#/proc/}"; break 2; }
   done
   sleep 0.1
 done
 ev "rwcSlow._cancellable.cancel(); delete globalThis.rwcSlow; 0" >/dev/null
 chk "cancelling the style resolver terminates its probe subprocess" "false" \
-  "$([ -n "$PROBE_PID" ] && wait_for false "''+imports.gi.GLib.file_test('/proc/$PROBE_PID', imports.gi.GLib.FileTest.EXISTS)" || echo 'not started')"
+  "$([ -n "$PROBE_PID" ] &&
+    wait_for false "''+imports.gi.GLib.file_test('/proc/$PROBE_PID', imports.gi.GLib.FileTest.EXISTS)" ||
+    echo 'not started')"
 [ -n "$PROBE_PID" ] && kill -9 "$PROBE_PID" 2>/dev/null || true
 rm -f $ROOT/slow-probe.js
 
 # libadwaita's values as the effect is given them, following the system settings.
-outline="const [, r, l]=rwcTest.effect($wl).rwcArgs; \`\${r[0]}|\${l.outlineWidth}|\${l.outlineOffset}|\${l.outlineColor.map(v=>v.toFixed(2))}\`"
-chk "libadwaita: radius, outline and offset" "15|1|-1|1.00,1.00,1.00,0.07" "$(wait_for '15|1|-1|1.00,1.00,1.00,0.07' "$outline")"
+outline="const [, r, l]=rwcTest.effect($wl).rwcArgs;
+  \`\${r[0]}|\${l.outlineWidth}|\${l.outlineOffset}|\${l.outlineColor.map(v=>v.toFixed(2))}\`"
+chk "libadwaita: radius, outline and offset" "15|1|-1|1.00,1.00,1.00,0.07" \
+  "$(wait_for '15|1|-1|1.00,1.00,1.00,0.07' "$outline")"
 gset set org.gnome.desktop.a11y.interface high-contrast true
-chk "high contrast: libadwaita's outline" "15|1|-1|1.00,1.00,1.00,0.30" "$(wait_for '15|1|-1|1.00,1.00,1.00,0.30' "$outline")"
+chk "high contrast: libadwaita's outline" "15|1|-1|1.00,1.00,1.00,0.30" \
+  "$(wait_for '15|1|-1|1.00,1.00,1.00,0.30' "$outline")"
 gset set org.gnome.desktop.a11y.interface high-contrast false
 printf 'window { outline: 2px solid; }\n' > $ROOT/config/gtk-4.0/gtk.css
-chk "an outline without a color takes the window's" "15|2|-1|0.00,0.00,0.02,0.80" "$(wait_for '15|2|-1|0.00,0.00,0.02,0.80' "$outline")"
+chk "an outline without a color takes the window's" "15|2|-1|0.00,0.00,0.02,0.80" \
+  "$(wait_for '15|2|-1|0.00,0.00,0.02,0.80' "$outline")"
 gset set org.gnome.desktop.interface color-scheme prefer-dark
-chk "dark: the window's color is libadwaita's" "15|2|-1|1.00,1.00,1.00,1.00" "$(wait_for '15|2|-1|1.00,1.00,1.00,1.00' "$outline")"
+chk "dark: the window's color is libadwaita's" "15|2|-1|1.00,1.00,1.00,1.00" \
+  "$(wait_for '15|2|-1|1.00,1.00,1.00,1.00' "$outline")"
 gset set org.gnome.desktop.interface color-scheme default
 
 printf 'window { outline-color: red; }\n' > $ROOT/config/gtk-4.0/gtk.css
-chk "a color name reaches the effect" "15|1|-1|1.00,0.00,0.00,1.00" "$(wait_for '15|1|-1|1.00,0.00,0.00,1.00' "$outline")"
+chk "a color name reaches the effect" "15|1|-1|1.00,0.00,0.00,1.00" \
+  "$(wait_for '15|1|-1|1.00,0.00,0.00,1.00' "$outline")"
 # The outline follows focus, as libadwaita's does (#17).
 printf 'window { outline: 2px solid red; }\nwindow:backdrop { outline-color: blue; }\n' > $ROOT/config/gtk-4.0/gtk.css
 ev "$wl.metaWindow.activate(global.get_current_time()); 0" >/dev/null
 chk "focused: the focused outline" "15|2|-1|1.00,0.00,0.00,1.00" "$(wait_for '15|2|-1|1.00,0.00,0.00,1.00' "$outline")"
 ev "$x11.metaWindow.activate(global.get_current_time()); 0" >/dev/null
-chk "backdrop: the backdrop outline" "15|2|-1|0.00,0.00,1.00,1.00" "$(wait_for '15|2|-1|0.00,0.00,1.00,1.00' "$outline")"
-# Only libadwaita's own stylesheet defines --accent-bg-color.
+chk "backdrop: the backdrop outline" "15|2|-1|0.00,0.00,1.00,1.00" \
+  "$(wait_for '15|2|-1|0.00,0.00,1.00,1.00' "$outline")"
+# libadwaita derives --accent-bg-color from the desktop's accent color.
 printf 'window { outline-color: var(--accent-bg-color); }\n' > $ROOT/config/gtk-4.0/gtk.css
 gset set org.gnome.desktop.interface accent-color teal
-chk "the system accent color reaches the effect" "15|1|-1|0.13,0.56,0.64,1.00" "$(wait_for '15|1|-1|0.13,0.56,0.64,1.00' "$outline")"
+chk "the system accent color reaches the effect" "15|1|-1|0.13,0.56,0.64,1.00" \
+  "$(wait_for '15|1|-1|0.13,0.56,0.64,1.00' "$outline")"
 # libadwaita computes --accent-color with oklab(); GTK names the desktop's accent accent_color.
 printf 'window { outline-color: var(--accent-color); }\n' > $ROOT/config/gtk-4.0/gtk.css
-chk "libadwaita's computed accent color reaches the effect" "15|1|-1|0.00,0.44,0.52,1.00" "$(wait_for '15|1|-1|0.00,0.44,0.52,1.00' "$outline")"
+chk "libadwaita's computed accent color reaches the effect" "15|1|-1|0.00,0.44,0.52,1.00" \
+  "$(wait_for '15|1|-1|0.00,0.44,0.52,1.00' "$outline")"
 printf 'window { outline-color: @accent_color; }\n' > $ROOT/config/gtk-4.0/gtk.css
-chk "the desktop's accent_color reaches the effect" "15|1|-1|0.13,0.56,0.64,1.00" "$(wait_for '15|1|-1|0.13,0.56,0.64,1.00' "$outline")"
+chk "the desktop's accent_color reaches the effect" "15|1|-1|0.13,0.56,0.64,1.00" \
+  "$(wait_for '15|1|-1|0.13,0.56,0.64,1.00' "$outline")"
 gset reset org.gnome.desktop.interface accent-color
 # libadwaita's palette is only in its own stylesheet, whose files differ between its versions.
 printf 'window { outline-color: var(--brown-3); }\n' > $ROOT/config/gtk-4.0/gtk.css
 chk "libadwaita's palette reaches the effect" "15|1|-1|0.60,0.42,0.27,1.00" \
   "$(wait_for '15|1|-1|0.60,0.42,0.27,1.00' "$outline")"
 
-printf 'window { box-shadow: 0 3px 9px 1px rgba(0,0,0,.5), 0 0 0 1px rgba(0,0,0,.75); }\n' > $ROOT/config/gtk-4.0/gtk.css
+printf 'window { box-shadow: 0 3px 9px 1px rgba(0,0,0,.5), 0 0 0 1px rgba(0,0,0,.75); }\n' \
+  > $ROOT/config/gtk-4.0/gtk.css
 layers="rwcTest.effect($wl).rwcArgs[2].slots.filter(s => s.color[3] > 0).map(s => s.shape.join(' ')).join('|')"
-chk "each shadow layer keeps its own offset, in GTK's order" "0 3 1 4.5|0 0 1 0" "$(wait_for '0 3 1 4.5|0 0 1 0' "$layers")"
+chk "each shadow layer keeps its own offset, in GTK's order" "0 3 1 4.5|0 0 1 0" \
+  "$(wait_for '0 3 1 4.5|0 0 1 0' "$layers")"
 # A wider shadow grows the window's framebuffer, which must be drawn again, not reused from before.
 printf 'window { box-shadow: 0 8px 40px 12px rgba(0,0,0,.6); }\n' > $ROOT/config/gtk-4.0/gtk.css
 chk "a wider shadow redraws an idle window at its new size" "true" \
@@ -346,7 +373,8 @@ if [ -z "$theme" ]; then
 else
   gset set org.gnome.desktop.interface gtk-theme $theme
   printf 'window { outline-width: 3px; }\n' > $ROOT/config/gtk-4.0/gtk.css
-  chk "the GTK theme is ignored" "15|3" "$(wait_for '15|3' "const a=rwcTest.effect($wl).rwcArgs; a[1][0]+'|'+a[2].outlineWidth")"
+  chk "the GTK theme is ignored" "15|3" \
+    "$(wait_for '15|3' "const a=rwcTest.effect($wl).rwcArgs; a[1][0]+'|'+a[2].outlineWidth")"
   gset reset org.gnome.desktop.interface gtk-theme
 fi
 rm -f $ROOT/config/gtk-4.0/gtk.css
@@ -360,13 +388,16 @@ WL_APP=$(app_of "$wl"); X11_APP=$(app_of "$x11"); ADW_APP=$(app_of "$adw")
 # Whether the Wayland, X11 and libadwaita windows are rounded.
 states="[$wl,$x11,$adw].map(rwcTest.rounded).join()"
 eset round-libadwaita-apps true
-chk "settings: Round libadwaita Apps rounds the libadwaita window" "true,true,true" "$(wait_for true,true,true "$states")"
+chk "settings: Round libadwaita Apps rounds the libadwaita window" "true,true,true" \
+  "$(wait_for true,true,true "$states")"
 eset round-libadwaita-apps false
 chk "settings: and turned off, leaves it alone again" "true,true,false" "$(wait_for true,true,false "$states")"
 
 # Tiled and maximized windows take libadwaita's look for them: square, no outline, and only a 1 px line around a tiled
 # window; maximized, nothing, so no effect at all.
-look="(() => { const a = rwcTest.effect($wl).rwcArgs; return a[1][0] + '|' + a[2].outlineWidth + '|' + a[2].slots.filter(s => s.color[3] > 0).map(s => s.shape.join(' ')).join(); })()"
+look="(() => { const a = rwcTest.effect($wl).rwcArgs;
+  return a[1][0] + '|' + a[2].outlineWidth + '|' +
+    a[2].slots.filter(s => s.color[3] > 0).map(s => s.shape.join(' ')).join(); })()"
 ev "rwcTest.tile($wl.metaWindow); 0" >/dev/null
 chk "a tiled window is square, with libadwaita's line for its outline and shadow" "true|0|0|0 0 1 0" \
   "$(wait_for 'true|0|0|0 0 1 0' "$(rounded "$wl")+'|'+$look")"
@@ -415,9 +446,11 @@ chk "settings: a blocklisted app is not rounded" "false,true,false" "$(wait_for 
 eset blocklist "[]"; eset blocklist-toolkits "['gtk3']"
 chk "settings: nor are the apps of a blocklisted toolkit" "false,false,false" "$(wait_for false,false,false "$states")"
 eset blocklist-toolkits "[]"; eset use-allowlist true; eset allowlist "['$WL_APP']"
-chk "settings: with the allowlist, only its apps are rounded" "true,false,false" "$(wait_for true,false,false "$states")"
+chk "settings: with the allowlist, only its apps are rounded" "true,false,false" \
+  "$(wait_for true,false,false "$states")"
 eset allowlist "[]"; eset allowlist-toolkits "['libadwaita']"
-chk "settings: an allowlisted toolkit is rounded whatever its switch" "false,false,true" "$(wait_for false,false,true "$states")"
+chk "settings: an allowlisted toolkit is rounded whatever its switch" "false,false,true" \
+  "$(wait_for false,false,true "$states")"
 eset allowlist-toolkits "[]"; eset use-allowlist false
 
 # A Wine app is told by Wine's ntdll.so, before the toolkits it may load too: here a copy of zlib named like it.
@@ -427,7 +460,8 @@ LD_PRELOAD=$ROOT/wine/x86_64-unix/ntdll.so WAYLAND_DISPLAY=rwc-ci GDK_BACKEND=wa
 wine="global.get_window_actors().find(a=>a.metaWindow.get_pid()===$!)"
 need true "!!($wine)" "the Wine window did not open"
 eset blocklist-toolkits "['wine']"
-chk "settings: Wine apps are a toolkit of their own" "false,true" "$(wait_for false,true "[$wine,$wl].map(rwcTest.rounded).join()")"
+chk "settings: Wine apps are a toolkit of their own" "false,true" \
+  "$(wait_for false,true "[$wine,$wl].map(rwcTest.rounded).join()")"
 eset blocklist-toolkits "[]"
 ev "$wine.metaWindow.delete(global.get_current_time()); 0" >/dev/null
 need false "''+!!($wine)" "the Wine window did not close"
@@ -450,7 +484,8 @@ ev "$wl.metaWindow.activate(global.get_current_time()); 0" >/dev/null
 eset blocklist "['org.gnome.Settings.desktop']"
 reclass org.gnome.Settings org.gnome.Settings
 need org.gnome.Settings.desktop "$x11_app" "the X11 window did not move to org.gnome.Settings.desktop"
-# Read at once: the window syncs in the same signal as the Shell's change, and a later unrelated sync would hide a missed one.
+# Read at once: the window syncs in the same signal as the Shell's change, and a later unrelated sync would hide a
+# missed one.
 chk "settings: a window that becomes a blocklisted app is not rounded" "false" "$(val "$(rounded "$x11")")"
 reclass "${X11_CLASS[@]}"
 need "$X11_APP" "$x11_app" "the X11 window did not move back to its own app"
@@ -459,15 +494,19 @@ eset blocklist "[]"
 
 # The Shell gives a dialog from another process, like the file chooser portal's, and that dialog's own dialog the app
 # they are over; their own app's settings apply.
-DISPLAY=$XDISPLAY XAUTHORITY=$XAUTH GDK_BACKEND=x11 gjs /tests/integration/clients/foreign-dialog-gtk3.js $XID >/dev/null 2>&1 &
+FOREIGN=/tests/integration/clients/foreign-dialog-gtk3.js
+DISPLAY=$XDISPLAY XAUTHORITY=$XAUTH GDK_BACKEND=x11 gjs $FOREIGN $XID >/dev/null 2>&1 &
 foreign='global.get_window_actors().find(a=>a.metaWindow.get_title()==="rwc-foreign")'
 sub='global.get_window_actors().find(a=>a.metaWindow.get_title()==="rwc-foreign-sub")'
-need "$X11_APP,$X11_APP" "const d=($foreign)?.metaWindow, s=($sub)?.metaWindow, shell=imports.gi.Shell.WindowTracker.get_default();
-  d?.get_transient_for() === ($x11).metaWindow && s?.get_transient_for() === d ? [d, s].map(w => shell.get_window_app(w).get_id()).join() : 'none'" \
+# The apps the Shell gives the dialog and its own dialog, once both are over the X11 window.
+dialog_apps="const d=($foreign)?.metaWindow, s=($sub)?.metaWindow, shell=imports.gi.Shell.WindowTracker.get_default();
+  d?.get_transient_for() === ($x11).metaWindow && s?.get_transient_for() === d ?
+    [d, s].map(w => shell.get_window_app(w).get_id()).join() : 'none'"
+need "$X11_APP,$X11_APP" "$dialog_apps" \
   "the Shell did not give the foreign dialog and its own dialog the X11 window's app"
 dialogs="[$x11,$foreign,$sub].map(rwcTest.rounded).join()"
 eset blocklist "['$X11_APP']"
-chk "settings: a dialog from another process, and its own dialog, do not follow the app they are over onto the blocklist" \
+chk "settings: a foreign dialog, and its own dialog, do not follow the app they are over onto the blocklist" \
   "false,true,true" "$(wait_for false,true,true "$dialogs")"
 eset blocklist "['org.gnome.Settings.desktop']"
 chk "settings: but follow their own app onto it" "true,false,false" "$(wait_for true,false,false "$dialogs")"
@@ -481,16 +520,16 @@ FOREIGN_XID=$(val "($foreign).metaWindow.get_description().split(' ')[0]")
 reclass Gjs Gjs $FOREIGN_XID
 need Gjs "($foreign).metaWindow.get_wm_class()" "the foreign dialog's WM class did not change"
 reclass org.gnome.Settings Gjs $FOREIGN_XID
-need org.gnome.Settings "($foreign).metaWindow.get_wm_class_instance()" "the foreign dialog's WM class instance did not change"
+need org.gnome.Settings "($foreign).metaWindow.get_wm_class_instance()" \
+  "the foreign dialog's WM class instance did not change"
 eset blocklist "['org.gnome.Settings.desktop']"
 chk "settings: a foreign dialog matched by its WM class instance follows its own app onto the blocklist" \
   "true,false,false" "$(wait_for true,false,false "$dialogs")"
 eset blocklist "[]"
 ev "($foreign).metaWindow.delete(global.get_current_time()); 0" >/dev/null
 need 3 "$windows" "the foreign dialog did not close"
-DISPLAY=$XDISPLAY XAUTHORITY=$XAUTH GDK_BACKEND=x11 gjs /tests/integration/clients/foreign-dialog-gtk3.js $XID gtk-app-id >/dev/null 2>&1 &
-need "$X11_APP,$X11_APP" "const d=($foreign)?.metaWindow, s=($sub)?.metaWindow, shell=imports.gi.Shell.WindowTracker.get_default();
-  d?.get_transient_for() === ($x11).metaWindow && s?.get_transient_for() === d ? [d, s].map(w => shell.get_window_app(w).get_id()).join() : 'none'" \
+DISPLAY=$XDISPLAY XAUTHORITY=$XAUTH GDK_BACKEND=x11 gjs $FOREIGN $XID gtk-app-id >/dev/null 2>&1 &
+need "$X11_APP,$X11_APP" "$dialog_apps" \
   "the Shell did not give the GTK application ID foreign dialog the X11 window's app"
 eset blocklist "['org.gnome.Settings.desktop']"
 chk "settings: a foreign dialog matched by its GTK application ID follows its own app onto the blocklist" \
@@ -501,9 +540,11 @@ need 3 "$windows" "the GTK application ID foreign dialog did not close"
 
 eset custom-style true; eset corner-radius 9
 eset outline-color "'rgb(255,0,0)'"; eset outline-opacity 0.5
-chk "settings: the custom style reaches the effect" "9|1|-1|1.00,0.00,0.00,0.50" "$(wait_for '9|1|-1|1.00,0.00,0.00,0.50' "$outline")"
+chk "settings: the custom style reaches the effect" "9|1|-1|1.00,0.00,0.00,0.50" \
+  "$(wait_for '9|1|-1|1.00,0.00,0.00,0.50' "$outline")"
 eset outline-position "'outside'"
-chk "settings: the outline position reaches the effect" "9|1|0|1.00,0.00,0.00,0.50" "$(wait_for '9|1|0|1.00,0.00,0.00,0.50' "$outline")"
+chk "settings: the outline position reaches the effect" "9|1|0|1.00,0.00,0.00,0.50" \
+  "$(wait_for '9|1|0|1.00,0.00,0.00,0.50' "$outline")"
 eset outline-position "'inside'"
 # With the custom style gtk.css is not read, and an edit made meanwhile counts once it is off again.
 radius="''+rwcTest.effect($wl).rwcArgs[1][0]"
@@ -521,12 +562,14 @@ wait_for 9 "$radius" >/dev/null
 # The test windows are GTK 3, whose toolkit is listed out of the box with the border left alone.
 eset toolkit-styles "{}"
 eset border-method "'clip'"; eset border-width 3
-chk "settings: the border method reaches the effect" "clip|3" "$(wait_for 'clip|3' "rwcTest.effect($wl).rwcArgs.slice(3).join('|')")"
+chk "settings: the border method reaches the effect" "clip|3" \
+  "$(wait_for 'clip|3' "rwcTest.effect($wl).rwcArgs.slice(3).join('|')")"
 # So would reading the app's buffer with each picture for the border it hides.
 chk "Wayland: resizing a window whose border is hidden frees its old buffers" "freed" "$(resize_memory "$wl")"
 # The outline covers the app's border, so drop it to measure the border alone.
 eset outline-width 0
-ev "const w = ($wl).metaWindow; w.move_resize_frame(true, 40, 40, 400, 300); w.activate(global.get_current_time()); 0" >/dev/null
+ev "const w = ($wl).metaWindow; w.move_resize_frame(true, 40, 40, 400, 300);
+    w.activate(global.get_current_time()); 0" >/dev/null
 wait_for ok "rwcTest.boundsError($wl) || 'ok'" >/dev/null
 border_with() {
   eset border-method "'$1'"
@@ -541,10 +584,12 @@ colors=$(measure "rwcTest.trueColors($wl)")
 if [ "$border_off" = unsupported ]; then
   echo "  SKIP  settings: Off shows the app's border and Clip cuts it off (needs --privileged)"
 elif [ "$colors" != ok ]; then
-  echo "  SKIP  settings: Off shows the app's border and Clip cuts it off (the capture shows the window's blue as $colors)"
+  echo "  SKIP  settings: Off shows the app's border and Clip cuts it off" \
+    "(the capture shows the window's blue as $colors)"
 else
   chk "settings: Off shows the app's border and Clip cuts it off" "shown|hidden" \
-    "$(awk -v o=$border_off -v c=$border_clip 'BEGIN { print ((o > 0.5) ? "shown" : "hidden " o) "|" ((c < 0.05) ? "hidden" : "showing " c) }')"
+    "$(awk -v o=$border_off -v c=$border_clip \
+      'BEGIN { print ((o > 0.5) ? "shown" : "hidden " o) "|" ((c < 0.05) ? "hidden" : "showing " c) }')"
 fi
 
 eset toolkit-styles "{'gtk3': {'custom-style': <true>, 'corner-radius': <4>}}"
@@ -555,16 +600,19 @@ chk "settings: app and toolkit styles come before the general one" "4,21,false" 
 eset round-libadwaita-apps true
 chk "settings: and the libadwaita app's entry styles it once its switch is on" "4,21,9" "$(wait_for 4,21,9 "$entries")"
 # Values of the wrong type or out of range keep their defaults.
-eset toolkit-styles "{'gtk3': {'custom-style': <true>, 'corner-radius': <'4'>, 'outline-width': <99>, 'outline-position': <'nowhere'>}}"
+eset toolkit-styles \
+  "{'gtk3': {'custom-style': <true>, 'corner-radius': <'4'>, 'outline-width': <99>, 'outline-position': <'nowhere'>}}"
 chk "settings: an app or toolkit style's invalid values keep their defaults" "15|1|-1" \
-  "$(wait_for '15|1|-1' "const a = rwcTest.effect($wl).rwcArgs; a[1][0] + '|' + a[2].outlineWidth + '|' + a[2].outlineOffset")"
+  "$(wait_for '15|1|-1' "const a = rwcTest.effect($wl).rwcArgs;
+    a[1][0] + '|' + a[2].outlineWidth + '|' + a[2].outlineOffset")"
 eset toolkit-styles "{'gtk3': {'custom-style': <true>, 'corner-radius': <4>}}"
 # Marks the effects, so the next check sees only those made after enabling again.
 ev "[$wl,$x11,$adw].forEach(a => { rwcTest.effect(a).rwcStale = true; }); 0" >/dev/null
 disable_ext
 ev "Main.extensionManager.enableExtension('$UUID'); 0" >/dev/null
 chk "settings: they apply again after disable and enable" "4,21,9" \
-  "$(wait_for 4,21,9 "[$wl,$x11,$adw].map(a=>rwcTest.rounded(a) && !rwcTest.effect(a).rwcStale && rwcTest.effect(a).rwcArgs[1][0]).join()")"
+  "$(wait_for 4,21,9 "[$wl,$x11,$adw].map(a=>rwcTest.rounded(a) && !rwcTest.effect(a).rwcStale &&
+    rwcTest.effect(a).rwcArgs[1][0]).join()")"
 
 gset --schemadir $EXT/schemas reset-recursively $SCHEMA
 chk "settings: resetting them all restores libadwaita's style" "15,15,false" \
@@ -753,7 +801,8 @@ surface="($pattern).get_children()[0].get_children()[0]"
 ev "globalThis.rwcColorState = $surface.get_color_state(); 0" >/dev/null
 hdr() {
   ev "global.context.get_debug_control().force_hdr = $1; 0" >/dev/null
-  need $1 "''+global.stage.peek_stage_views().every(v => v.color_state.required_format() === imports.gi.Clutter.EncodingRequiredFormat.FP16)" \
+  need $1 "''+global.stage.peek_stage_views().every(v =>
+    v.color_state.required_format() === imports.gi.Clutter.EncodingRequiredFormat.FP16)" \
     "HDR did not switch to $1"
   # Reconfiguring monitors on force_hdr reverts a temporary scale on GNOME 48-49.
   if [ "$(val "$monitor_scale")" != 1 ]; then
@@ -763,15 +812,18 @@ hdr() {
   $1 || return 0
   # The app's next picture shows as PQ.
   ev "const {Clutter} = imports.gi;
-      $surface.set_color_state(Clutter.ColorStateParams.new(global.stage.context, Clutter.Colorspace.BT2020, Clutter.TransferFunction.PQ));
-      ($pattern).metaWindow.move_resize_frame(true, 100, 100, 600 + $2, 400); ($pattern).metaWindow.raise(); 0" >/dev/null
+      $surface.set_color_state(Clutter.ColorStateParams.new(global.stage.context,
+        Clutter.Colorspace.BT2020, Clutter.TransferFunction.PQ));
+      ($pattern).metaWindow.move_resize_frame(true, 100, 100, 600 + $2, 400);
+      ($pattern).metaWindow.raise(); 0" >/dev/null
   need $((600 + $2)) "''+($pattern).metaWindow.get_frame_rect().width" "the pattern window did not resize"
   sleep 1
 }
 # The middle of the pattern window, where 1 is SDR white; three pixels across hold a white stripe.
 bright() {
   local got=
-  ev "const [x1, y1, x2, y2] = rwcTest.insideOf($pattern); rwcTest.brightness(Math.round((x1 + x2) / 2), Math.round((y1 + y2) / 2)); 0" >/dev/null
+  ev "const [x1, y1, x2, y2] = rwcTest.insideOf($pattern);
+      rwcTest.brightness(Math.round((x1 + x2) / 2), Math.round((y1 + y2) / 2)); 0" >/dev/null
   for _ in $(seq 50); do
     got=$(val "''+rwcTest.bright")
     [ "$got" != null ] && break
@@ -783,7 +835,8 @@ hdr true 0
 disable_ext
 plain=$(bright)
 # Mutter 48 blends HDR in linear (1.0 = peak, 0.02 = SDR white); 49+ puts SDR white at 1.0 (peak > 5).
-min_hdr=$(val "const v = global.stage.peek_stage_views()[0]; ''+(v.color_state.equals(v.color_state.get_blending(true)) ? 0.5 : 1.5)")
+min_hdr=$(val "const v = global.stage.peek_stage_views()[0];
+  ''+(v.color_state.equals(v.color_state.get_blending(true)) ? 0.5 : 1.5)")
 [ "$(val "''+($plain > $min_hdr)")" = true ] || { echo "FATAL: the window shows no HDR (brightness $plain)"; exit 1; }
 ev "Main.extensionManager.enableExtension('$UUID'); 0" >/dev/null
 wait_for true "$(rounded "$pattern")" >/dev/null
@@ -795,7 +848,8 @@ for sharp in false true; do
   sleep 1
   hdr true $([ $sharp = true ] && echo 2 || echo 4)
   name=$([ $sharp = true ] && echo 'Keep Windows Sharp draws a window' || echo 'a rounded window is')
-  chk "with HDR switched on after rounding, $name as bright as without the extension" "same" "$(same_as_plain "$(bright)")"
+  chk "with HDR switched on after rounding, $name as bright as without the extension" "same" \
+    "$(same_as_plain "$(bright)")"
 done
 hdr false
 ev "$surface.set_color_state(rwcColorState); 0" >/dev/null
@@ -805,7 +859,8 @@ for sharp in false true; do
   wait_for $sharp "$sharp_on" >/dev/null
   sleep 1
   ev "rwcTest.captureWindow($pattern); 0" >/dev/null
-  wait_for ok "rwcTest.shot === null ? 'pending' : rwcTest.keep('window-$sharp', [0, 0, rwcTest.shot.get_width(), rwcTest.shot.get_height()])" >/dev/null
+  wait_for ok "rwcTest.shot === null ? 'pending' :
+    rwcTest.keep('window-$sharp', [0, 0, rwcTest.shot.get_width(), rwcTest.shot.get_height()])" >/dev/null
 done
 chk "Keep Windows Sharp: a window saved on its own is as the effect draws it" "same" \
   "$(val "const d = rwcTest.difference('window-true', 'window-false'); d < 1 ? 'same' : 'differs by ' + d")"
@@ -881,7 +936,8 @@ RWC_BARE=1 DISPLAY=$XDISPLAY XAUTHORITY=$XAUTH GDK_BACKEND=x11 gjs $CLIENT >/dev
 bare='global.get_window_actors().filter(a=>a.metaWindow.get_title()==="rwc-bare")'
 bare_wl="$bare.find(a=>!rwcTest.isX11(a))"
 bare_x11="$bare.find(a=>rwcTest.isX11(a))"
-need '2|0' "const ws=$bare.map(a=>a.metaWindow); ws.length+'|'+Math.max(...ws.map(w=>{const f=w.get_frame_rect(),b=w.get_buffer_rect();
+need '2|0' "const ws=$bare.map(a=>a.metaWindow);
+     ws.length+'|'+Math.max(...ws.map(w=>{const f=w.get_frame_rect(),b=w.get_buffer_rect();
      return Math.max(f.x-b.x,f.y-b.y,b.x+b.width-f.x-f.width,b.y+b.height-f.y-f.height);}))" \
   "the bare windows did not open, or left room of their own"
 chk "every rounded window has room for the whole shadow" "ok" \
@@ -912,8 +968,8 @@ import ctypes, sys
 x = ctypes.CDLL("libX11.so.6")
 x.XOpenDisplay.restype = ctypes.c_void_p
 x.XInternAtom.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
-x.XChangeProperty.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_int, ctypes.c_int,
-                              ctypes.POINTER(ctypes.c_ulong), ctypes.c_int]
+x.XChangeProperty.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_int,
+                              ctypes.c_int, ctypes.POINTER(ctypes.c_ulong), ctypes.c_int]
 x.XDeleteProperty.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong]
 x.XCloseDisplay.argtypes = [ctypes.c_void_p]
 d = x.XOpenDisplay(None)
@@ -924,7 +980,8 @@ else:
     x.XChangeProperty(d, win, atom, 6, 32, 0, ctypes.byref(ctypes.c_ulong(int(sys.argv[2], 16))), 1)
 x.XCloseDisplay(d)' "$(val "($bare_x11).metaWindow.get_description().split(' ')[0]")" "$1"; }
   opacity 0x7fffffff
-  wait_for 127 "''+$bare_x11.get_children().find(c => c.constructor.\$gtype.name.startsWith('MetaSurface')).opacity" >/dev/null
+  wait_for 127 "''+$bare_x11.get_children()
+    .find(c => c.constructor.\$gtype.name.startsWith('MetaSurface')).opacity" >/dev/null
   shadow_half=$(shadow_of "$bare_x11")
   chk "X11: the shadow fades with the opacity the window asks for" "ok" \
     "$(val "const x='$shadow_x11'.split(',').map(Number), h='$shadow_half'.split(',').map(Number);
@@ -933,18 +990,23 @@ x.XCloseDisplay(d)' "$(val "($bare_x11).metaWindow.get_description().split(' ')[
 fi
 # A window that already fills a monitor without the top bar changes state without changing size (#24); its look must
 # follow anyway.
-struts() { ev "const l = Main.layoutManager; l._trackedActors.find(a => a.actor === l.panelBox).affectsStruts = $1; l._queueUpdateRegions(); 0" >/dev/null; }
+struts() { ev "const l = Main.layoutManager; l._trackedActors.find(a => a.actor === l.panelBox).affectsStruts = $1;
+    l._queueUpdateRegions(); 0" >/dev/null; }
 struts false
 # The Shell updates the work area later, and a window moved before then is kept below the top bar.
 need true "const a=global.workspace_manager.get_active_workspace().get_work_area_all_monitors(); ''+(a.y===0)" \
   "the top bar kept its room"
 for kind in Wayland X11; do
   a=$bare_wl; [ $kind = X11 ] && a=$bare_x11
-  ev "const w=($a).metaWindow, m=global.display.get_monitor_geometry(w.get_monitor()); w.unminimize(); w.move_resize_frame(false, m.x, m.y, m.width, m.height); 0" >/dev/null
-  need "true|true" "const w=($a).metaWindow, f=w.get_frame_rect(), m=global.display.get_monitor_geometry(w.get_monitor());
-    (f.width===m.width && f.height===m.height)+'|'+rwcTest.rounded($a)" "the $kind bare window did not fill the monitor"
+  ev "const w=($a).metaWindow, m=global.display.get_monitor_geometry(w.get_monitor()); w.unminimize();
+    w.move_resize_frame(false, m.x, m.y, m.width, m.height); 0" >/dev/null
+  need "true|true" "const w=($a).metaWindow, f=w.get_frame_rect(),
+      m=global.display.get_monitor_geometry(w.get_monitor());
+    (f.width===m.width && f.height===m.height)+'|'+rwcTest.rounded($a)" \
+    "the $kind bare window did not fill the monitor"
   ev "($a).metaWindow.make_fullscreen(); 0" >/dev/null
-  chk "$kind: a window that fills the monitor loses its rounding when it goes fullscreen" "false" "$(wait_for false "$(rounded "$a")")"
+  chk "$kind: a window that fills the monitor loses its rounding when it goes fullscreen" "false" \
+    "$(wait_for false "$(rounded "$a")")"
   ev "($a).metaWindow.unmake_fullscreen(); 0" >/dev/null
   chk "$kind: and gets it back when it leaves fullscreen" "true" "$(wait_for true "$(rounded "$a")")"
 done
@@ -958,7 +1020,8 @@ if command -v gst-launch-1.0 >/dev/null; then
   WAYLAND_DISPLAY=rwc-ci gst-launch-1.0 videotestsrc pattern=red ! waylandsink >/dev/null 2>&1 &
   video='global.get_window_actors().find(a=>/gst/i.test(a.metaWindow.get_wm_class()||""))'
   need true "''+!!($video)" "the video window did not open"
-  ev "const w=($video).metaWindow; w.move_resize_frame(true, 60, 60, 320, 240); w.activate(global.get_current_time()); 0" >/dev/null
+  ev "const w=($video).metaWindow; w.move_resize_frame(true, 60, 60, 320, 240);
+    w.activate(global.get_current_time()); 0" >/dev/null
   wait_for 60,60 "const f=($video).metaWindow.get_frame_rect(); f.x+','+f.y" >/dev/null
   sleep 1
   shown=$(measure "rwcTest.colorAt($video)")
@@ -966,7 +1029,8 @@ if command -v gst-launch-1.0 >/dev/null; then
     echo "  SKIP  a viewport-stretched window shows its video (needs --privileged)"
   else
     chk "a viewport-stretched window is rounded and shows its video" "true|red" \
-      "$(val "$(rounded "$video")+'|'+('$shown'.split(',').map(Number).every((v, i) => i === 0 ? v > 200 : v < 60) ? 'red' : '$shown')")"
+      "$(val "$(rounded "$video")+'|'+
+        ('$shown'.split(',').map(Number).every((v, i) => i === 0 ? v > 200 : v < 60) ? 'red' : '$shown')")"
   fi
   ev "($video).metaWindow.delete(global.get_current_time()); 0" >/dev/null
   need 3 "$windows" "the video window did not close"
@@ -978,12 +1042,16 @@ fi
 open_wl; open_wl; open_x11
 need 6 "$windows" "the stress windows did not open"
 for _ in $(seq 10); do
-  ev 'for (const a of global.get_window_actors()) { rwcTest.maximize(a.metaWindow); rwcTest.unmaximize(a.metaWindow); } 0' >/dev/null
+  ev 'for (const a of global.get_window_actors()) {
+      rwcTest.maximize(a.metaWindow); rwcTest.unmaximize(a.metaWindow);
+    } 0' >/dev/null
 done
 for i in $(seq 10); do
-  ev "for (const a of global.get_window_actors().filter(rwcTest.isX11)) a.metaWindow.move_resize_frame(true, 100, 100, $((500 + i * 30)), $((400 + i * 20))); 0" >/dev/null
+  ev "for (const a of global.get_window_actors().filter(rwcTest.isX11))
+      a.metaWindow.move_resize_frame(true, 100, 100, $((500 + i * 30)), $((400 + i * 20))); 0" >/dev/null
 done
-ev 'for (const a of global.get_window_actors().filter(a => !rwcTest.isAdwaita(a)).slice(0, 2)) a.metaWindow.delete(global.get_current_time()); 0' >/dev/null
+ev 'for (const a of global.get_window_actors().filter(a => !rwcTest.isAdwaita(a)).slice(0, 2))
+    a.metaWindow.delete(global.get_current_time()); 0' >/dev/null
 need 4 "$windows" "the stress windows did not close"
 open_wl; open_x11
 need 6 "$windows" "the stress windows did not reopen"
@@ -1019,8 +1087,9 @@ DBUS_SESSION_BUS_ADDRESS=$BUS gnome-extensions prefs $UUID >/dev/null 2>&1
 name=$(val "Main.extensionManager.lookup('$UUID').metadata.name")
 chk "the preferences open" "$name" "$(wait_for "$name" "($prefs)?.metaWindow.get_title() ?? 'no window'")"
 sleep 1
+custom_style=$(val "rwcTest.tracker()._settings.get_user_value('custom-style') ?? 'unset'")
 chk "opening the preferences leaves the stored values alone" "'#ffffff'|'red'|{'gtk3': @a{sv} {}}|unset" \
-  "$(eget outline-color)|$(eget shadow-color)|$(eget toolkit-styles)|$(val "rwcTest.tracker()._settings.get_user_value('custom-style') ?? 'unset'")"
+  "$(eget outline-color)|$(eget shadow-color)|$(eget toolkit-styles)|$custom_style"
 gset --schemadir $EXT/schemas reset-recursively $SCHEMA
 ev "$prefs.metaWindow.delete(global.get_current_time()); 0" >/dev/null
 need false "''+!!($prefs)" "the preferences did not close"
@@ -1040,7 +1109,8 @@ chk "what the effect read from its window matched the window whenever it was dra
   "$(val "global.stage.disconnect(rwcInputsHook); rwcInputs || 'ok'")"
 
 chk "no errors or warnings logged by the extension" "0" \
-  "$(grep -cE "rounded-window-corners:|JS ERROR|JS WARNING: [^ ]*$UUID|Unhandled promise rejection" $ROOT/log/shell.log)"
+  "$(grep -cE "rounded-window-corners:|JS ERROR|JS WARNING: [^ ]*$UUID|Unhandled promise rejection" \
+    $ROOT/log/shell.log)"
 
 echo; echo "  RESULT: $PASS passed, $FAIL failed"
 kill $SPID 2>/dev/null

@@ -6,7 +6,9 @@ const {Gtk, Gdk, GdkX11} = imports.gi;
 Gtk.init(null);
 if (ARGV[1] !== 'gtk-app-id')
     Gdk.set_program_class('org.gnome.Settings');
-const w = new Gtk.Window({default_width: 300, default_height: 200, title: 'rwc-foreign', type_hint: Gdk.WindowTypeHint.DIALOG});
+const w = new Gtk.Window({
+    default_width: 300, default_height: 200, title: 'rwc-foreign', type_hint: Gdk.WindowTypeHint.DIALOG,
+});
 w.realize();
 w.get_window().set_transient_for(GdkX11.X11Window.foreign_new_for_display(w.get_display(), Number(ARGV[0])));
 if (ARGV[1] === 'gtk-app-id')
@@ -14,7 +16,8 @@ if (ARGV[1] === 'gtk-app-id')
 w.connect('destroy', () => Gtk.main_quit());
 w.show_all();
 const sub = new Gtk.Window({
-    default_width: 200, default_height: 120, title: 'rwc-foreign-sub', type_hint: Gdk.WindowTypeHint.DIALOG, transient_for: w,
+    default_width: 200, default_height: 120, title: 'rwc-foreign-sub', type_hint: Gdk.WindowTypeHint.DIALOG,
+    transient_for: w,
 });
 sub.show_all();
 Gtk.main();

@@ -6,7 +6,8 @@ import {customStyle} from './customStyle.js';
 // The schema's defaults, by key as customStyle() takes them.
 const xml = readFileSync(readdirSync('.').find(f => f.endsWith('.gschema.xml')), 'utf8');
 const keys = [...xml.matchAll(/<key name="([\w-]+)" type="(\w)">[\s\S]*?<default>(.*?)<\/default>/g)];
-const DEFAULTS = Object.fromEntries(keys.map(([, name, type, value]) => [name, type === 's' ? value.slice(1, -1) : Number(value)]));
+const DEFAULTS = Object.fromEntries(keys.map(([, name, type, value]) =>
+    [name, type === 's' ? value.slice(1, -1) : Number(value)]));
 const styleWith = values => customStyle({...DEFAULTS, ...values});
 const round = v => JSON.parse(JSON.stringify(v, (k, x) => typeof x === 'number' ? Number(x.toFixed(4)) : x));
 
@@ -44,13 +45,16 @@ test('the schema defaults give libadwaita\'s light style', () => {
 
 test('the radius is every corner\'s, and the outline sits inside the edge in both looks', () => {
     const {normal, tiled, maximized} = styleWith({'corner-radius': 7, 'outline-width': 3});
-    assert.deepEqual([normal.radii, tiled.radii, maximized.radii], [[7, 7, 7, 7], [0, 0, 0, 0], [0, 0, 0, 0]], 'square when tiled or maximized');
+    assert.deepEqual([normal.radii, tiled.radii, maximized.radii], [[7, 7, 7, 7], [0, 0, 0, 0], [0, 0, 0, 0]],
+        'square when tiled or maximized');
     const {focused, backdrop} = normal;
-    assert.deepEqual([focused.outlineWidth, focused.outlineOffset, backdrop.outlineWidth, backdrop.outlineOffset], [3, -3, 3, -3]);
+    assert.deepEqual([focused.outlineWidth, focused.outlineOffset, backdrop.outlineWidth, backdrop.outlineOffset],
+        [3, -3, 3, -3]);
 });
 
 test('the shadow moves away from where the light comes from', () => {
-    const offset = angle => round(styleWith({'shadow-angle': angle, 'shadow-distance': 10}).normal.focused.shadow.map(l => [l.dx, l.dy]));
+    const offset = angle =>
+        round(styleWith({'shadow-angle': angle, 'shadow-distance': 10}).normal.focused.shadow.map(l => [l.dx, l.dy]));
     assert.deepEqual(offset(90), [[0, 10], [0, 10], [0, 10]], 'light from above');
     assert.deepEqual(offset(0), [[-10, 0], [-10, 0], [-10, 0]], 'light from the right');
     assert.deepEqual(offset(180), [[10, 0], [10, 0], [10, 0]], 'light from the left');
@@ -65,10 +69,12 @@ test('blur and opacity scale libadwaita\'s layers in proportion', () => {
 });
 
 test('colors: as drawn, and libadwaita\'s when they cannot be read', () => {
-    const s = styleWith({'outline-color': 'rgba(255, 0, 0, 0.5)', 'outline-opacity': 0.5, 'shadow-color': '#203040'}).normal.focused;
+    const values = {'outline-color': 'rgba(255, 0, 0, 0.5)', 'outline-opacity': 0.5, 'shadow-color': '#203040'};
+    const s = styleWith(values).normal.focused;
     assert.deepEqual(s.outlineColor, [1, 0, 0, 0.25], 'the color\'s alpha times the opacity');
     assert.deepEqual(round(s.shadow[0].color.slice(0, 3)), round([0x20 / 255, 0x30 / 255, 0x40 / 255]));
-    assert.ok(styleWith({'outline-color': 'oklch(0.9 0.4 30)'}).normal.focused.outlineColor.every(v => v >= 0 && v <= 1), 'clamped to sRGB');
+    const outOfGamut = styleWith({'outline-color': 'oklch(0.9 0.4 30)'}).normal.focused.outlineColor;
+    assert.ok(outOfGamut.every(v => v >= 0 && v <= 1), 'clamped to sRGB');
     for (const unreadable of ['red', 'nosuch', '']) {
         const fallback = round(styleWith({'outline-color': unreadable, 'shadow-color': unreadable})).normal.focused;
         const {focused} = LIBADWAITA.normal;
@@ -77,8 +83,10 @@ test('colors: as drawn, and libadwaita\'s when they cannot be read', () => {
     }
 });
 
-test('tiled and maximized: no outline, and the tiled line takes the shadow\'s color and opacity but not its light', () => {
-    const {tiled, maximized} = styleWith({'outline-width': 4, 'shadow-color': '#ff0000', 'shadow-opacity': 0.3, 'shadow-distance': 10, 'shadow-blur': 28});
+test('tiled and maximized: no outline, and the tiled line takes the shadow\'s color and opacity, not its light', () => {
+    const {tiled, maximized} = styleWith({
+        'outline-width': 4, 'shadow-color': '#ff0000', 'shadow-opacity': 0.3, 'shadow-distance': 10, 'shadow-blur': 28,
+    });
     assert.deepEqual([tiled.focused.outlineWidth, maximized.focused.outlineWidth], [0, 0]);
     assert.deepEqual(round(tiled.focused.shadow), [{dx: 0, dy: 0, blur: 0, spread: 1, color: [1, 0, 0, 0.24]}]);
     assert.deepEqual([maximized.focused.shadow, maximized.backdrop.shadow], [[], []]);
@@ -86,6 +94,7 @@ test('tiled and maximized: no outline, and the tiled line takes the shadow\'s co
 });
 
 test('the outline sits inside, across or outside the window\'s edge', () => {
-    const offset = position => styleWith({'outline-width': 4, 'outline-position': position}).normal.focused.outlineOffset;
+    const offset = position =>
+        styleWith({'outline-width': 4, 'outline-position': position}).normal.focused.outlineOffset;
     assert.deepEqual(['inside', 'center', 'outside'].map(offset), [-4, -2, 0]);
 });
