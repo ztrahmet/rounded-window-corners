@@ -17,6 +17,10 @@ The shader draws each window in four steps:
 3. **Shadow.** The shadow is drawn outside it.
 4. **Outline.** The outline is drawn on top, in the same order GTK draws it.
 
+An app that draws its own corners and shadow, inside a clear margin it doesn't tell mutter
+about, is left as it draws itself: the shader sees that the edges of its picture are clear
+and skips these steps.
+
 The shadow is computed the way GTK's renderer computes libadwaita's, and always at its full
 size, even for apps that leave no room around their window. Edges are drawn at the
 screen's pixel density, so at 100% and 200% they are as crisp as libadwaita's.
