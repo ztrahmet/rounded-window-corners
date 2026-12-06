@@ -563,7 +563,7 @@ wait_for 9 "$radius" >/dev/null
 eset toolkit-styles "{}"
 eset border-method "'clip'"; eset border-width 3
 chk "settings: the border method reaches the effect" "clip|3" \
-  "$(wait_for 'clip|3' "rwcTest.effect($wl).rwcArgs.slice(3).join('|')")"
+  "$(wait_for 'clip|3' "rwcTest.effect($wl).rwcArgs.slice(3, 5).join('|')")"
 # So would reading the app's buffer with each picture for the border it hides.
 chk "Wayland: resizing a window whose border is hidden frees its old buffers" "freed" "$(resize_memory "$wl")"
 # The outline covers the app's border, so drop it to measure the border alone.
@@ -987,6 +987,23 @@ x.XCloseDisplay(d)' "$(val "($bare_x11).metaWindow.get_description().split(' ')[
     "$(val "const x='$shadow_x11'.split(',').map(Number), h='$shadow_half'.split(',').map(Number);
        Math.abs(h[2] / x[2] - 0.5) < 0.05 ? 'ok' : 'opaque $shadow_x11, at half $shadow_half'")"
   opacity none
+  # An app that draws its own corners and shadow in a clear margin, without saying where its frame is, is left as it
+  # draws itself.
+  SELF_DRAWN=/tests/integration/clients/self-drawn-gtk3.js
+  WAYLAND_DISPLAY=rwc-ci GDK_BACKEND=wayland gjs $SELF_DRAWN >/dev/null 2>&1 &
+  DISPLAY=$XDISPLAY XAUTHORITY=$XAUTH GDK_BACKEND=x11 gjs $SELF_DRAWN >/dev/null 2>&1 &
+  drawn='global.get_window_actors().filter(a=>a.metaWindow.get_title()==="rwc-self-drawn")'
+  need '2|true' "const ws=$drawn; ws.length+'|'+ws.every(a=>{const w=a.metaWindow;
+     return rwcTest.rounded(a) && w.get_frame_rect().equal(w.get_buffer_rect());})" \
+    "the self-drawn windows did not open, declared their frame, or were not tracked"
+  for kind in Wayland X11; do
+    a="$drawn.find(a=>!rwcTest.isX11(a))"; [ $kind = X11 ] && a="$drawn.find(a=>rwcTest.isX11(a))"
+    shown=$(shadow_of "$a")
+    chk "$kind: no outline or shadow around a window that draws its own" "ok" \
+      "$(val "'$shown'.split(',').every(v => Math.abs(v) < 0.01) ? 'ok' : 'darkens 1 to 12 px out by $shown'")"
+  done
+  ev "$drawn.forEach(a=>a.metaWindow.delete(global.get_current_time())); 0" >/dev/null
+  need 0 "''+$drawn.length" "the self-drawn windows did not close"
 fi
 # A window that already fills a monitor without the top bar changes state without changing size (#24); its look must
 # follow anyway.

@@ -54,7 +54,8 @@ was installed.
 ## Which windows are rounded
 
 Out of the box, every normal window and dialog is rounded, except those of libadwaita
-apps, which round themselves.
+apps, which round themselves, and windows that draw their own corners and shadow inside a
+clear margin, as some Tauri, Electron and Qt apps do.
 
 ```mermaid
 flowchart LR
