@@ -566,6 +566,25 @@ chk "settings: the border method reaches the effect" "clip|3" \
   "$(wait_for 'clip|3' "rwcTest.effect($wl).rwcArgs.slice(3, 5).join('|')")"
 # So would reading the app's buffer with each picture for the border it hides.
 chk "Wayland: resizing a window whose border is hidden frees its old buffers" "freed" "$(resize_memory "$wl")"
+# Disabling the extension while the scale read after a resize is pending removes its timeout.
+ev "const {GLib} = imports.gi, effect = rwcTest.effect($wl);
+    globalThis.rwcTimeout = 0;
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, 10, () => {
+      if (!effect._resizeTimeoutId)
+        return GLib.SOURCE_CONTINUE;
+      rwcTimeout = effect._resizeTimeoutId;
+      Main.extensionManager.disableExtension('$UUID');
+      return GLib.SOURCE_REMOVE;
+    });
+    const w = ($wl).metaWindow, f = w.get_frame_rect();
+    w.move_resize_frame(true, f.x, f.y, f.width, f.height - 10); 0" >/dev/null
+wait_for 2 "''+Main.extensionManager.lookup('$UUID').state" >/dev/null
+ev "imports.system.gc(); 0" >/dev/null
+chk "disabling mid-resize removes the resize timeout" "removed" \
+  "$(val "!rwcTimeout ? 'none started' :
+    imports.gi.GLib.MainContext.default().find_source_by_id(rwcTimeout) ? 'pending' : 'removed'")"
+ev "Main.extensionManager.enableExtension('$UUID'); 0" >/dev/null
+wait_for 'clip|3' "rwcTest.rounded($wl) && rwcTest.effect($wl).rwcArgs?.slice(3, 5).join('|')" >/dev/null
 # The outline covers the app's border, so drop it to measure the border alone.
 eset outline-width 0
 ev "const w = ($wl).metaWindow; w.move_resize_frame(true, 40, 40, 400, 300);
