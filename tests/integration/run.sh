@@ -38,6 +38,7 @@ EXTENSIONS="['$UUID', 'rwc-test-helper@local']" dbus-run-session -- bash -c '
   gsettings set org.gnome.mutter experimental-features "[\"scale-monitor-framebuffer\"]" 2>/dev/null || true
   exec gnome-shell --headless --virtual-monitor 1440x900 --wayland-display=rwc-ci
 ' > $ROOT/log/shell.log 2>&1 &
+SHELL_JOB=$!
 
 find_shell() {
   for d in /proc/[0-9]*; do
@@ -1144,10 +1145,17 @@ chk "closing a subpage and the preferences disconnects every settings handler" "
 chk "what the effect read from its window matched the window whenever it was drawn" "ok" \
   "$(val "global.stage.disconnect(rwcInputsHook); rwcInputs || 'ok'")"
 
+# At logout the shell closes its windows after GJS is gone. dbus-run-session passes the shell's exit code on.
+open=$(wait_for true "$(rounded "$wl")")
+kill $SPID
+for _ in $(seq 75); do kill -0 $SPID 2>/dev/null || break; sleep 0.2; done
+kill -9 $SPID 2>/dev/null
+wait $SHELL_JOB
+chk "logging out with a rounded window open doesn't crash the shell" "true|0" "$open|$?"
+
 chk "no errors or warnings logged by the extension" "0" \
   "$(grep -cE "rounded-window-corners:|JS ERROR|JS WARNING: [^ ]*$UUID|Unhandled promise rejection" \
     $ROOT/log/shell.log)"
 
 echo; echo "  RESULT: $PASS passed, $FAIL failed"
-kill $SPID 2>/dev/null
 exit $FAIL
