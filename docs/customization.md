@@ -75,9 +75,9 @@ flowchart LR
   windows.
 - The **Apps** tab holds the blocklist and the allowlist. Switching the active list keeps
   both.
-- **Round Maximized and Tiled Windows** keeps those windows rounded, with the look
-  libadwaita gives them: no shadow when maximized, and a thin line around a tiled window.
-  Fullscreen windows always stay square.
+- **Round Maximized and Tiled Windows** keeps the corners and outline of those windows, but
+  not their shadow, as in libadwaita. The outline is always drawn inside, as there is no
+  room around them. Fullscreen windows always stay square.
 - **Round Overview Windows**, on by default, keeps windows rounded in the overview. Off,
   the overview shows them as their apps draw them.
 
@@ -110,8 +110,8 @@ A custom style sets the **corner radius**, the **outline**'s width, color, opaci
 position, and the **shadow**: libadwaita's shadow, moved by the light angle and distance,
 with your blur, color and opacity. It looks the same in light, dark and high contrast.
 Maximized and tiled windows keep libadwaita's look for those states, with the shadow's
-color for the line around a tiled window. The general custom style also stops `gtk.css`
-from counting.
+color for the line around a tiled window, unless **Round Maximized and Tiled Windows** is
+on. The general custom style also stops `gtk.css` from counting.
 
 <div align="center">
 

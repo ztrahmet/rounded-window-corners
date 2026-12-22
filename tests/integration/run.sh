@@ -408,11 +408,16 @@ rm -f $ROOT/config/gtk-4.0/gtk.css
 ev "rwcTest.maximize($wl.metaWindow); 0" >/dev/null
 chk "a maximized window has no effect" "false" "$(wait_for false "$(rounded "$wl")")"
 eset round-maximized true
-chk "settings: a maximized window stays rounded, without an outline or shadow" "true|15|0|" \
-  "$(wait_for 'true|15|0|' "$(rounded "$wl")+'|'+$look")"
+chk "settings: a maximized window keeps its corners and outline, without a shadow" "true|15|1|" \
+  "$(wait_for 'true|15|1|' "$(rounded "$wl")+'|'+$look")"
+# Outside, its outline would be off the screen, or on the next monitor.
+eset custom-style true; eset outline-width 3; eset outline-position "'outside'"
+chk "settings: a maximized window's outline goes inside it" "3|-3" \
+  "$(wait_for '3|-3' "const l=rwcTest.effect($wl).rwcArgs[2]; l.outlineWidth+'|'+l.outlineOffset")"
+eset custom-style false; eset outline-width 1; eset outline-position "'inside'"
 ev "rwcTest.tile($wl.metaWindow); rwcTest.unmaximize($wl.metaWindow); rwcTest.tile($wl.metaWindow); 0" >/dev/null
-chk "settings: a tiled window stays rounded, with libadwaita's line" "true|15|0|0 0 1 0" \
-  "$(wait_for 'true|15|0|0 0 1 0' "$(rounded "$wl")+'|'+$look")"
+chk "settings: a tiled window keeps its corners and outline, with libadwaita's line" "true|15|1|0 0 1 0" \
+  "$(wait_for 'true|15|1|0 0 1 0' "$(rounded "$wl")+'|'+$look")"
 ev "rwcTest.maximize($wl.metaWindow); 0" >/dev/null
 eset round-maximized false
 chk "settings: and turned off, a maximized window loses it again" "false" "$(wait_for false "$(rounded "$wl")")"

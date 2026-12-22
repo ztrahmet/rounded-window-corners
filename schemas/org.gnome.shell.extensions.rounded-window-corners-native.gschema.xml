@@ -13,7 +13,7 @@
     <key name="round-maximized" type="b">
       <default>false</default>
       <summary>Keep maximized and tiled windows rounded</summary>
-      <description>Their outline and shadow follow libadwaita. Fullscreen windows stay square.</description>
+      <description>With their outline, but without a shadow. Fullscreen windows stay square.</description>
     </key>
     <key name="round-overview" type="b">
       <default>true</default>

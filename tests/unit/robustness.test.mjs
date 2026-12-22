@@ -73,7 +73,8 @@ test('malformed stylesheets never throw and only give sane values', () => {
         for (const env of ENVS) {
             const s = read([css, stylesheet(next)], env);
             const states = [s.normal, s.tiled, s.maximized];
-            for (const {reach} of Object.values(compileStyle(s)))
+            const {rounded, ...compiled} = compileStyle(s);
+            for (const {reach} of [...Object.values(compiled), ...Object.values(rounded)])
                 assert.ok(Number.isFinite(reach) && reach >= 1, css);
             for (const {radii} of states)
                 assert.ok(radii.length === 4 && radii.every(r => Number.isFinite(r) && r >= 0), css);
