@@ -78,3 +78,18 @@ test('a compiled style has each look\'s slots, and room for both looks of each s
     });
     assert.equal(outside.normal.reach, 31, 'an outline wider than the shadow');
 });
+
+test('kept rounded, tiled and maximized have the normal corners and outline, inside, and their own shadow', () => {
+    const style = read([FALLBACK_CSS, `window.csd { outline: 3px solid #f00; outline-offset: 0; }
+        window.csd:backdrop { outline-offset: -5px; }`],
+    {dark: false, highContrast: false, rtl: false, colorName: () => null});
+    const {normal, tiled, maximized, rounded} = compileStyle(style);
+    assert.equal(rounded.normal, normal, 'the same look, so switching redraws no normal window');
+    for (const [state, own] of [[rounded.tiled, tiled], [rounded.maximized, maximized]]) {
+        assert.deepEqual(state.radii, [15, 15, 15, 15]);
+        assert.deepEqual([state.focused.outlineWidth, state.focused.outlineColor], [3, normal.focused.outlineColor]);
+        assert.deepEqual([state.focused.outlineOffset, state.backdrop.outlineOffset], [-3, -5], 'none of it outside');
+        assert.deepEqual([state.focused.slots, state.backdrop.slots], [own.focused.slots, own.backdrop.slots]);
+    }
+    assert.deepEqual([rounded.tiled.reach, rounded.maximized.reach], [2, 1], 'room for the tiled line, and a pixel');
+});
