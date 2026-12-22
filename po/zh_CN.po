@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rounded-window-corners\n"
 "Report-Msgid-Bugs-To: https://github.com/ztrahmet/rounded-window-corners/issues\n"
-"POT-Creation-Date: 2026-11-13 17:41+0300\n"
+"POT-Creation-Date: 2026-12-04 10:31+0300\n"
 "PO-Revision-Date: 2026-11-06 04:25+0300\n"
 "Last-Translator: Ahmet Öztürk <141689708+ztrahmet@users.noreply.github.com>\n"
 "Language-Team: Chinese (simplified)\n"
@@ -274,6 +274,14 @@ msgstr "外侧"
 #: prefs/styleGroups.js
 msgid "Color"
 msgstr "颜色"
+
+#: prefs/styleGroups.js
+msgid "Accent When Focused"
+msgstr "聚焦时使用强调色"
+
+#: prefs/styleGroups.js
+msgid "The focused window gets a 2 px accent outline instead"
+msgstr "聚焦的窗口改用 2 px 的强调色轮廓"
 
 #: prefs/styleGroups.js
 msgid "Shadow"
