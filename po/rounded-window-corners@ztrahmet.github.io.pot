@@ -9,7 +9,7 @@ msgstr ""
 "Project-Id-Version: rounded-window-corners\n"
 "Report-Msgid-Bugs-To: https://github.com/ztrahmet/rounded-window-corners/"
 "issues\n"
-"POT-Creation-Date: 2026-11-13 17:41+0300\n"
+"POT-Creation-Date: 2026-12-04 10:31+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -276,6 +276,14 @@ msgstr ""
 
 #: prefs/styleGroups.js
 msgid "Color"
+msgstr ""
+
+#: prefs/styleGroups.js
+msgid "Accent When Focused"
+msgstr ""
+
+#: prefs/styleGroups.js
+msgid "The focused window gets a 2 px accent outline instead"
 msgstr ""
 
 #: prefs/styleGroups.js

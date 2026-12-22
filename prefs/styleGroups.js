@@ -195,6 +195,13 @@ export function addStyleGroups(page, style, customSubtitle, parent = null) {
         return row;
     };
 
+    const switchRow = (key, title, subtitle) => {
+        const row = new Adw.SwitchRow({title, subtitle});
+        row.connect('notify::active', () => style.set({[key]: row.active}));
+        shows.push(() => (row.active = style.get(key)));
+        return row;
+    };
+
     const comboRow = (key, title, values, labels) => {
         const row = new Adw.ComboRow({title, model: Gtk.StringList.new(labels)});
         row.connect('notify::selected', () => style.set({[key]: values[row.selected]}));
@@ -250,6 +257,8 @@ export function addStyleGroups(page, style, customSubtitle, parent = null) {
         comboRow('outline-position', _('Position'), OUTLINE_POSITIONS, [_('Inside'), _('Center'), _('Outside')]),
         colorRow('outline-color', _('Color')),
         opacityRow('outline-opacity'),
+        switchRow('outline-accent', _('Accent When Focused'),
+            _('The focused window gets a 2 px accent outline instead')),
     ]);
     const shadow = expanderRow(_('Shadow'), [
         angle,

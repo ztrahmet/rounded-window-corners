@@ -8,7 +8,7 @@ const xml = readFileSync(readdirSync('.').find(f => f.endsWith('.gschema.xml')),
 const keys = [...xml.matchAll(/<key name="([\w-]+)" type="(\w)">[\s\S]*?<default>(.*?)<\/default>/g)];
 const DEFAULTS = Object.fromEntries(keys.map(([, name, type, value]) =>
     [name, type === 's' ? value.slice(1, -1) : Number(value)]));
-const styleWith = values => customStyle({...DEFAULTS, ...values});
+const styleWith = values => customStyle({...DEFAULTS, ...values}, '#0080ff');
 const round = v => JSON.parse(JSON.stringify(v, (k, x) => typeof x === 'number' ? Number(x.toFixed(4)) : x));
 
 // libadwaita's light style, as cssParse.test.mjs reads it from the fallback sheet.
@@ -50,6 +50,16 @@ test('the radius is every corner\'s, and the outline sits inside the edge in bot
     const {focused, backdrop} = normal;
     assert.deepEqual([focused.outlineWidth, focused.outlineOffset, backdrop.outlineWidth, backdrop.outlineOffset],
         [3, -3, 3, -3]);
+});
+
+test('the accent outline is the focused window\'s only, whatever the custom one', () => {
+    const custom = {'outline-width': 0, 'outline-position': 'outside', 'outline-opacity': 0.5};
+    const {normal, tiled} = round(styleWith({...custom, 'outline-accent': true}));
+    const plain = round(styleWith(custom));
+    assert.deepEqual(normal.focused,
+        {...plain.normal.focused, outlineWidth: 2, outlineOffset: -2, outlineColor: [0, 0.502, 1, 1]});
+    assert.deepEqual(normal.backdrop, plain.normal.backdrop);
+    assert.equal(tiled.focused.outlineWidth, 0, 'a tiled window still has none');
 });
 
 test('the shadow moves away from where the light comes from', () => {
