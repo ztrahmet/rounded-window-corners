@@ -554,11 +554,11 @@ chk "settings: the outline position reaches the effect" "9|1|0|1.00,0.00,0.00,0.
 eset outline-position "'inside'"
 eset outline-accent true
 ev "$wl.metaWindow.activate(global.get_current_time()); 0" >/dev/null
-chk "settings: the focused window gets the accent outline" "9|2|-2|0.21,0.52,0.89,1.00" \
-  "$(wait_for '9|2|-2|0.21,0.52,0.89,1.00' "$outline")"
+chk "settings: the focused window gets the accent outline" "9|2|-1|0.21,0.52,0.89,1.00" \
+  "$(wait_for '9|2|-1|0.21,0.52,0.89,1.00' "$outline")"
 gset set org.gnome.desktop.interface accent-color teal
-chk "settings: it follows the system accent color" "9|2|-2|0.13,0.56,0.64,1.00" \
-  "$(wait_for '9|2|-2|0.13,0.56,0.64,1.00' "$outline")"
+chk "settings: it follows the system accent color" "9|2|-1|0.13,0.56,0.64,1.00" \
+  "$(wait_for '9|2|-1|0.13,0.56,0.64,1.00' "$outline")"
 gset reset org.gnome.desktop.interface accent-color
 ev "$x11.metaWindow.activate(global.get_current_time()); 0" >/dev/null
 chk "settings: and an unfocused window keeps the custom one" "9|1|-1|1.00,0.00,0.00,0.50" \

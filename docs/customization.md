@@ -110,8 +110,8 @@ A custom style sets the **corner radius**, the **outline**'s width, color, opaci
 position, and the **shadow**: libadwaita's shadow, moved by the light angle and distance,
 with your blur, color and opacity. It looks the same in light, dark and high contrast.
 With **Accent When Focused**, the focused window gets a 2 px outline in your accent color
-instead, always inside. Maximized and tiled windows keep libadwaita's look for those
-states, with the shadow's color for the line around a tiled window, unless **Round
+instead, centered on its edge. Maximized and tiled windows keep libadwaita's look for
+those states, with the shadow's color for the line around a tiled window, unless **Round
 Maximized and Tiled Windows** is on. The general custom style also stops `gtk.css` from
 counting.
 

@@ -57,7 +57,7 @@ test('the accent outline is the focused window\'s only, whatever the custom one'
     const {normal, tiled} = round(styleWith({...custom, 'outline-accent': true}));
     const plain = round(styleWith(custom));
     assert.deepEqual(normal.focused,
-        {...plain.normal.focused, outlineWidth: 2, outlineOffset: -2, outlineColor: [0, 0.502, 1, 1]});
+        {...plain.normal.focused, outlineWidth: 2, outlineOffset: -1, outlineColor: [0, 0.502, 1, 1]});
     assert.deepEqual(normal.backdrop, plain.normal.backdrop);
     assert.equal(tiled.focused.outlineWidth, 0, 'a tiled window still has none');
 });
