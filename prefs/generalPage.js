@@ -25,19 +25,28 @@ class GeneralPage extends Adw.PreferencesPage {
 
         const windows = new Adw.PreferencesGroup({title: _('Windows')});
         this.add(windows);
-        for (const [key, title, subtitle] of [
-            ['round-libadwaita-apps', _('Round libadwaita Apps'),
-                _('Only needed for a custom style or when maximized')],
-            ['round-libhandy-apps', _('Round libhandy Apps'), _('Not all of them round their own windows')],
-            ['round-maximized', _('Round Maximized and Tiled Windows'),
-                _('Without a shadow, as in libadwaita; fullscreen stays square')],
-            ['round-overview', _('Round Overview Windows'), _('Off, the overview shows them as their apps draw them')],
-            ['sharp-windows', _('Keep Windows Sharp (Experimental)'), _('At fractional scales and in the overview')],
-        ]) {
+        const switchRow = (key, title, subtitle) => {
             const row = new Adw.SwitchRow({title, subtitle});
             settings.bind(key, row, 'active', Gio.SettingsBindFlags.DEFAULT);
-            windows.add(row);
-        }
+            return row;
+        };
+        windows.add(switchRow('round-libadwaita-apps', _('Round libadwaita Apps'),
+            _('Only needed for a custom style or when maximized')));
+        windows.add(switchRow('round-libhandy-apps', _('Round libhandy Apps'),
+            _('Not all of them round their own windows')));
+        windows.add(switchRow('round-maximized', _('Round Maximized and Tiled Windows'),
+            _('Without a shadow, as in libadwaita; fullscreen stays square')));
+        const overview = new Adw.ExpanderRow({
+            title: _('Round Overview Windows'),
+            subtitle: _('Off, the overview shows them as their apps draw them'),
+            show_enable_switch: true,
+        });
+        settings.bind('round-overview', overview, 'enable-expansion', Gio.SettingsBindFlags.DEFAULT);
+        overview.add_row(switchRow('round-overview-maximized', _('Include Maximized and Tiled Windows'),
+            _('Even if they are square elsewhere')));
+        windows.add(overview);
+        windows.add(switchRow('sharp-windows', _('Keep Windows Sharp (Experimental)'),
+            _('At fractional scales and in the overview')));
 
         addStyleGroups(this, general, _('Replaces libadwaita’s style and gtk.css'));
 
