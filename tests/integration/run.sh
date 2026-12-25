@@ -209,9 +209,8 @@ ev "$wl.add_effect_with_name('earlier-dimmer', new imports.gi.Clutter.Brightness
 ev "Main.extensionManager.enableExtension('$UUID'); 0" >/dev/null
 chk "an earlier offscreen effect goes after ours" "$ours,earlier-dimmer" \
   "$(wait_for $ours,earlier-dimmer "$wl.get_effects().map(e=>e.get_name()).join()")"
-ev "$wl.remove_effect_by_name('earlier-dimmer'); 0" >/dev/null
 # One that bends the window as the Shell moves or minimizes it, like Compiz's, must bend the finished window (#50). It
-# can't say where it draws, so Clutter gives ours a buffer of the window's own size, which the shader must be mapped to.
+# can't say where it draws, which leaves no room for a shadow after it, so ours go on the window's picture meanwhile.
 ev "const {Clutter, GObject} = imports.gi;
     const Bend = GObject.registerClass(class extends Clutter.DeformEffect {
       vfunc_deform_vertex(width, height, vertex) { vertex.x += 50; }
@@ -224,17 +223,19 @@ ev "const {Clutter, GObject} = imports.gi;
     $wl.metaWindow.minimize(); 0" >/dev/null
 wait_for false "''+$wl.visible" >/dev/null
 ev "$wl.metaWindow.unminimize(); 0" >/dev/null
-order="$wl.get_effects().map(e=>e.get_name()).join()"
+# The effects on the window, then on its picture.
+order="[$wl, ...$wl.get_children()].map(a => a.get_effects().map(e=>e.get_name()).join()).join('|')"
 # Whether both the buffer and the shader's map have the size Clutter gives them now, with its padding.
-mapped="(() => { const a=$wl, e=rwcTest.effect(a), s=a.get_resource_scale(), v=a.get_paint_volume();
-  const want = (v ? [v.get_width(), v.get_height()] : [a.width, a.height]).map(size => Math.round(size) + 3);
+mapped="(() => { const e=rwcTest.tracker()._windows.get($wl)._effect, a=e.get_actor(), s=a.get_resource_scale();
+  const v=a.get_paint_volume(), want=[v.get_width(), v.get_height()].map(size => Math.round(size) + 3);
   return [e.get_target_size().slice(1).map(size => size / s), e._uniforms.get('fboMap').slice(2)]
     .every(size => ''+size === ''+want); })()"
 chk "an effect that bends the window bends the finished one" \
-  "rounded-window-corners-room,bend,rounded-window-corners|true" \
-  "$(wait_for "rounded-window-corners-room,bend,rounded-window-corners|true" "$order+'|'+$mapped")"
+  "earlier-dimmer,bend|$ours|true" "$(wait_for "earlier-dimmer,bend|$ours|true" "$order+'|'+$mapped")"
 ev "$wl.remove_effect_by_name('bend'); 0" >/dev/null
-chk "and the window has its room again after it" "$ours|true" "$(wait_for "$ours|true" "$order+'|'+$mapped")"
+chk "and ours are back before the window's other effects after it" \
+  "$ours,earlier-dimmer||true" "$(wait_for "$ours,earlier-dimmer||true" "$order+'|'+$mapped")"
+ev "$wl.remove_effect_by_name('earlier-dimmer'); 0" >/dev/null
 
 for size in "700 500" "900 650" "800 600"; do
   ev "$x11.metaWindow.move_resize_frame(true, 100, 100, ${size% *}, ${size#* }); 0" >/dev/null; sleep 0.3
