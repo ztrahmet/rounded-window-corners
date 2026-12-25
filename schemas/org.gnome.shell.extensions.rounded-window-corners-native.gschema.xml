@@ -54,10 +54,20 @@
       <summary>Toolkits whose apps are rounded with the allowlist</summary>
       <description>Toolkits as in blocklist-toolkits.</description>
     </key>
+    <key name="blocklist-windows" type="as">
+      <default>[]</default>
+      <summary>Windows that are not rounded, by class and title</summary>
+      <description>The class, a line break and the title. An empty class or title stands for any.</description>
+    </key>
+    <key name="allowlist-windows" type="as">
+      <default>[]</default>
+      <summary>Windows that are rounded with the allowlist, by class and title</summary>
+      <description>As in blocklist-windows.</description>
+    </key>
     <key name="custom-style" type="b">
       <default>false</default>
       <summary>Use this style instead of libadwaita’s style and gtk.css</summary>
-      <description>An app’s style comes first, then its toolkit’s, then this one.</description>
+      <description>A window’s style comes first, then its app’s, then its toolkit’s, then this one.</description>
     </key>
     <key name="corner-radius" type="i">
       <range min="0" max="48"/>
@@ -134,6 +144,11 @@
       <range min="1" max="8"/>
       <default>1</default>
       <summary>Width of the app’s own border, in pixels</summary>
+    </key>
+    <key name="window-styles" type="a{sa{sv}}">
+      <default>{}</default>
+      <summary>Styles of their own, by window</summary>
+      <description>As in app-styles, which they come before, by the windows in blocklist-windows.</description>
     </key>
     <key name="app-styles" type="a{sa{sv}}">
       <default>{}</default>

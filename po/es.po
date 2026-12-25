@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rounded-window-corners\n"
 "Report-Msgid-Bugs-To: https://github.com/ztrahmet/rounded-window-corners/issues\n"
-"POT-Creation-Date: 2026-12-22 20:31+0300\n"
+"POT-Creation-Date: 2026-12-25 09:20+0300\n"
 "PO-Revision-Date: 2026-11-05 12:56+0300\n"
 "Last-Translator: Ahmet Öztürk <141689708+ztrahmet@users.noreply.github.com>\n"
 "Language-Team: Spanish\n"
@@ -64,8 +64,20 @@ msgid "Add App…"
 msgstr "Añadir aplicación…"
 
 #: prefs/appListGroup.js
-msgid "Add Toolkit"
-msgstr "Añadir kit de herramientas"
+msgid "Add Window or Toolkit"
+msgstr "Añadir ventana o kit de herramientas"
+
+#: prefs/appListGroup.js
+msgid "Window…"
+msgstr "Ventana…"
+
+#: prefs/appListGroup.js
+msgid "Every window"
+msgstr "Todas las ventanas"
+
+#: prefs/appListGroup.js prefs/windowChooser.js
+msgid "Edit Window"
+msgstr "Editar ventana"
 
 #: prefs/appListGroup.js
 msgid "Remove"
@@ -76,20 +88,8 @@ msgid "App Styles"
 msgstr "Estilos"
 
 #: prefs/appStylesPage.js
-msgid "Apps and Toolkits"
-msgstr "Aplicaciones y kits de herramientas"
-
-#: prefs/appStylesPage.js
-msgid "An app’s style comes before its toolkit’s"
-msgstr "El estilo de una aplicación tiene prioridad sobre el de su kit de herramientas"
-
-#: prefs/appStylesPage.js
-msgid "Needs Round libadwaita Apps"
-msgstr "Requiere «Redondear aplicaciones libadwaita»"
-
-#: prefs/appStylesPage.js
-msgid "Needs Round libhandy Apps"
-msgstr "Requiere «Redondear aplicaciones libhandy»"
+msgid "Replaces the app, toolkit and general styles"
+msgstr "Sustituye al estilo de la aplicación, al del kit de herramientas y al general"
 
 #: prefs/appStylesPage.js
 msgid "Replaces the toolkit and general styles"
@@ -98,6 +98,22 @@ msgstr "Sustituye al estilo del kit de herramientas y al general"
 #: prefs/appStylesPage.js
 msgid "Replaces the general style"
 msgstr "Sustituye al estilo general"
+
+#: prefs/appStylesPage.js
+msgid "Windows, Apps and Toolkits"
+msgstr "Ventanas, aplicaciones y kits de herramientas"
+
+#: prefs/appStylesPage.js
+msgid "A window’s style comes before its app’s, and an app’s before its toolkit’s"
+msgstr "El estilo de una ventana tiene prioridad sobre el de su aplicación, y este sobre el de su kit de herramientas"
+
+#: prefs/appStylesPage.js
+msgid "Needs Round libadwaita Apps"
+msgstr "Requiere «Redondear aplicaciones libadwaita»"
+
+#: prefs/appStylesPage.js
+msgid "Needs Round libhandy Apps"
+msgstr "Requiere «Redondear aplicaciones libhandy»"
 
 #: prefs/appsPage.js
 msgid "Apps"
@@ -199,7 +215,7 @@ msgstr "¿Restablecer todos los ajustes?"
 msgid "Every switch, list and style goes back to its default"
 msgstr "Todos los interruptores, listas y estilos vuelven a sus valores predeterminados"
 
-#: prefs/generalPage.js
+#: prefs/generalPage.js prefs/windowChooser.js
 msgid "Cancel"
 msgstr "Cancelar"
 
@@ -318,3 +334,31 @@ msgstr "Anchura %d px, opacidad %s"
 #, javascript-format
 msgid "Light angle %d°, distance %d px, blur %d px, opacity %s"
 msgstr "Ángulo de la luz %d°, distancia %d px, desenfoque %d px, opacidad %s"
+
+#: prefs/windowChooser.js
+msgid "Save"
+msgstr "Guardar"
+
+#: prefs/windowChooser.js
+msgid "Add"
+msgstr "Añadir"
+
+#: prefs/windowChooser.js
+msgid "Pick Window"
+msgstr "Elegir ventana"
+
+#: prefs/windowChooser.js
+msgid "Window Class"
+msgstr "Clase de la ventana"
+
+#: prefs/windowChooser.js
+msgid "Window Title"
+msgstr "Título de la ventana"
+
+#: prefs/windowChooser.js
+msgid "Clear the title to choose every window of the class"
+msgstr "Vacíe el título para elegir todas las ventanas de la clase"
+
+#: prefs/windowChooser.js
+msgid "Add Window"
+msgstr "Añadir ventana"

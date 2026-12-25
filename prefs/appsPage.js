@@ -1,5 +1,5 @@
 /**
- * Preferences for which apps are rounded: the blocklist and the allowlist
+ * Preferences for which apps and windows are rounded: the blocklist and the allowlist
  *
  * @author     Ahmet Öztürk <141689708+ztrahmet@users.noreply.github.com>
  * @copyright  2026 Ahmet Öztürk
@@ -47,11 +47,11 @@ class AppsPage extends Adw.PreferencesPage {
         group.add(mode);
         this.add(group);
 
-        const blocklist = new AppListGroup(settings, 'blocklist', 'blocklist-toolkits', {
+        const blocklist = new AppListGroup(settings, 'blocklist', 'blocklist-toolkits', 'blocklist-windows', {
             title: _('Blocklist'),
             description: _('These apps are never rounded'),
         });
-        const allowlist = new AppListGroup(settings, 'allowlist', 'allowlist-toolkits', {
+        const allowlist = new AppListGroup(settings, 'allowlist', 'allowlist-toolkits', 'allowlist-windows', {
             title: _('Allowlist'),
             description: _('Only these apps are rounded'),
         });

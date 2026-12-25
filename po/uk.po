@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rounded-window-corners\n"
 "Report-Msgid-Bugs-To: https://github.com/ztrahmet/rounded-window-corners/issues\n"
-"POT-Creation-Date: 2026-12-22 20:31+0300\n"
+"POT-Creation-Date: 2026-12-25 09:20+0300\n"
 "PO-Revision-Date: 2026-11-06 04:25+0300\n"
 "Last-Translator: Ahmet Öztürk <141689708+ztrahmet@users.noreply.github.com>\n"
 "Language-Team: Ukrainian\n"
@@ -64,8 +64,20 @@ msgid "Add App…"
 msgstr "Додати програму…"
 
 #: prefs/appListGroup.js
-msgid "Add Toolkit"
-msgstr "Додати інструментарій"
+msgid "Add Window or Toolkit"
+msgstr "Додати вікно або інструментарій"
+
+#: prefs/appListGroup.js
+msgid "Window…"
+msgstr "Вікно…"
+
+#: prefs/appListGroup.js
+msgid "Every window"
+msgstr "Усі вікна"
+
+#: prefs/appListGroup.js prefs/windowChooser.js
+msgid "Edit Window"
+msgstr "Редагувати вікно"
 
 #: prefs/appListGroup.js
 msgid "Remove"
@@ -76,20 +88,8 @@ msgid "App Styles"
 msgstr "Стилі"
 
 #: prefs/appStylesPage.js
-msgid "Apps and Toolkits"
-msgstr "Програми та інструментарії"
-
-#: prefs/appStylesPage.js
-msgid "An app’s style comes before its toolkit’s"
-msgstr "Стиль програми має перевагу над стилем її інструментарію"
-
-#: prefs/appStylesPage.js
-msgid "Needs Round libadwaita Apps"
-msgstr "Потрібен параметр «Заокруглювати програми libadwaita»"
-
-#: prefs/appStylesPage.js
-msgid "Needs Round libhandy Apps"
-msgstr "Потрібен параметр «Заокруглювати програми libhandy»"
+msgid "Replaces the app, toolkit and general styles"
+msgstr "Замінює стиль програми, стиль інструментарію та загальний стиль"
 
 #: prefs/appStylesPage.js
 msgid "Replaces the toolkit and general styles"
@@ -98,6 +98,22 @@ msgstr "Замінює стиль інструментарію та загаль
 #: prefs/appStylesPage.js
 msgid "Replaces the general style"
 msgstr "Замінює загальний стиль"
+
+#: prefs/appStylesPage.js
+msgid "Windows, Apps and Toolkits"
+msgstr "Вікна, програми та інструментарії"
+
+#: prefs/appStylesPage.js
+msgid "A window’s style comes before its app’s, and an app’s before its toolkit’s"
+msgstr "Стиль вікна має перевагу над стилем його програми, а стиль програми — над стилем її інструментарію"
+
+#: prefs/appStylesPage.js
+msgid "Needs Round libadwaita Apps"
+msgstr "Потрібен параметр «Заокруглювати програми libadwaita»"
+
+#: prefs/appStylesPage.js
+msgid "Needs Round libhandy Apps"
+msgstr "Потрібен параметр «Заокруглювати програми libhandy»"
 
 #: prefs/appsPage.js
 msgid "Apps"
@@ -199,7 +215,7 @@ msgstr "Скинути всі налаштування?"
 msgid "Every switch, list and style goes back to its default"
 msgstr "Усі перемикачі, списки та стилі повернуться до типових значень"
 
-#: prefs/generalPage.js
+#: prefs/generalPage.js prefs/windowChooser.js
 msgid "Cancel"
 msgstr "Скасувати"
 
@@ -318,3 +334,31 @@ msgstr "Ширина %d пікс., непрозорість %s"
 #, javascript-format
 msgid "Light angle %d°, distance %d px, blur %d px, opacity %s"
 msgstr "Кут світла %d°, відстань %d пікс., розмиття %d пікс., непрозорість %s"
+
+#: prefs/windowChooser.js
+msgid "Save"
+msgstr "Зберегти"
+
+#: prefs/windowChooser.js
+msgid "Add"
+msgstr "Додати"
+
+#: prefs/windowChooser.js
+msgid "Pick Window"
+msgstr "Вибрати вікно"
+
+#: prefs/windowChooser.js
+msgid "Window Class"
+msgstr "Клас вікна"
+
+#: prefs/windowChooser.js
+msgid "Window Title"
+msgstr "Заголовок вікна"
+
+#: prefs/windowChooser.js
+msgid "Clear the title to choose every window of the class"
+msgstr "Очистьте заголовок, щоб вибрати всі вікна цього класу"
+
+#: prefs/windowChooser.js
+msgid "Add Window"
+msgstr "Додати вікно"

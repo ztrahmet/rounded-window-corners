@@ -9,7 +9,7 @@ msgstr ""
 "Project-Id-Version: rounded-window-corners\n"
 "Report-Msgid-Bugs-To: https://github.com/ztrahmet/rounded-window-corners/"
 "issues\n"
-"POT-Creation-Date: 2026-12-22 20:31+0300\n"
+"POT-Creation-Date: 2026-12-25 09:20+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -67,7 +67,19 @@ msgid "Add App…"
 msgstr ""
 
 #: prefs/appListGroup.js
-msgid "Add Toolkit"
+msgid "Add Window or Toolkit"
+msgstr ""
+
+#: prefs/appListGroup.js
+msgid "Window…"
+msgstr ""
+
+#: prefs/appListGroup.js
+msgid "Every window"
+msgstr ""
+
+#: prefs/appListGroup.js prefs/windowChooser.js
+msgid "Edit Window"
 msgstr ""
 
 #: prefs/appListGroup.js
@@ -79,19 +91,7 @@ msgid "App Styles"
 msgstr ""
 
 #: prefs/appStylesPage.js
-msgid "Apps and Toolkits"
-msgstr ""
-
-#: prefs/appStylesPage.js
-msgid "An app’s style comes before its toolkit’s"
-msgstr ""
-
-#: prefs/appStylesPage.js
-msgid "Needs Round libadwaita Apps"
-msgstr ""
-
-#: prefs/appStylesPage.js
-msgid "Needs Round libhandy Apps"
+msgid "Replaces the app, toolkit and general styles"
 msgstr ""
 
 #: prefs/appStylesPage.js
@@ -100,6 +100,23 @@ msgstr ""
 
 #: prefs/appStylesPage.js
 msgid "Replaces the general style"
+msgstr ""
+
+#: prefs/appStylesPage.js
+msgid "Windows, Apps and Toolkits"
+msgstr ""
+
+#: prefs/appStylesPage.js
+msgid ""
+"A window’s style comes before its app’s, and an app’s before its toolkit’s"
+msgstr ""
+
+#: prefs/appStylesPage.js
+msgid "Needs Round libadwaita Apps"
+msgstr ""
+
+#: prefs/appStylesPage.js
+msgid "Needs Round libhandy Apps"
 msgstr ""
 
 #: prefs/appsPage.js
@@ -202,7 +219,7 @@ msgstr ""
 msgid "Every switch, list and style goes back to its default"
 msgstr ""
 
-#: prefs/generalPage.js
+#: prefs/generalPage.js prefs/windowChooser.js
 msgid "Cancel"
 msgstr ""
 
@@ -320,4 +337,32 @@ msgstr ""
 #: prefs/styleGroups.js
 #, javascript-format
 msgid "Light angle %d°, distance %d px, blur %d px, opacity %s"
+msgstr ""
+
+#: prefs/windowChooser.js
+msgid "Save"
+msgstr ""
+
+#: prefs/windowChooser.js
+msgid "Add"
+msgstr ""
+
+#: prefs/windowChooser.js
+msgid "Pick Window"
+msgstr ""
+
+#: prefs/windowChooser.js
+msgid "Window Class"
+msgstr ""
+
+#: prefs/windowChooser.js
+msgid "Window Title"
+msgstr ""
+
+#: prefs/windowChooser.js
+msgid "Clear the title to choose every window of the class"
+msgstr ""
+
+#: prefs/windowChooser.js
+msgid "Add Window"
 msgstr ""
