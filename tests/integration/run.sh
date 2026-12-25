@@ -446,6 +446,22 @@ chk "settings: nor while the overview animates in or out" \
   "hiding false,false,false|showing false,false,false|hiding false,false,false" \
   "$(val "rwcSeenIds.forEach(id => Main.overview.disconnect(id)); rwcSeen.join('|')")"
 eset round-overview true
+# A maximized window can be rounded in the overview alone.
+ev "rwcTest.maximize($wl.metaWindow); 0" >/dev/null
+wait_for false "$(rounded "$wl")" >/dev/null
+eset round-overview-maximized true
+overview show true
+chk "settings: Include Maximized and Tiled Windows rounds a maximized window in the overview" "true|15|1|" \
+  "$(val "$(rounded "$wl")+'|'+$look")"
+overview hide false
+chk "settings: and leaves it square on the desktop" "false" "$(val "$(rounded "$wl")")"
+eset round-overview false
+overview show true
+chk "settings: nor does it round it with Round Overview Windows off" "false" "$(val "$(rounded "$wl")")"
+overview hide false
+eset round-overview true; eset round-overview-maximized false
+ev "rwcTest.unmaximize($wl.metaWindow); 0" >/dev/null
+wait_for true "$(rounded "$wl")" >/dev/null
 
 eset blocklist "['$WL_APP']"
 chk "settings: a blocklisted app is not rounded" "false,true,false" "$(wait_for false,true,false "$states")"

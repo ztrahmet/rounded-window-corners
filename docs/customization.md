@@ -79,7 +79,8 @@ flowchart LR
   not their shadow, as in libadwaita. The outline is always drawn inside, as there is no
   room around them. Fullscreen windows always stay square.
 - **Round Overview Windows**, on by default, keeps windows rounded in the overview. Off,
-  the overview shows them as their apps draw them.
+  the overview shows them as their apps draw them. **Include Maximized and Tiled Windows**,
+  under it, rounds those too while the overview is open, even if they are square elsewhere.
 
 Apps are matched the way GNOME Shell matches them, by their desktop file, but a dialog
 that another app opens over a window, like the file chooser, counts as that other app's.
