@@ -673,6 +673,11 @@ ev "$x11.metaWindow.activate(global.get_current_time()); 0" >/dev/null
 chk "settings: and an unfocused window keeps the custom one" "9|1|-1|1.00,0.00,0.00,0.50" \
   "$(wait_for '9|1|-1|1.00,0.00,0.00,0.50' "$outline")"
 eset outline-accent false
+# The unfocused shadow is a soft layer and a crisp line, which would show as a second shadow if it moved (#53).
+eset shadow-distance 20
+chk "settings: the shadow's distance leaves the line around the window in place" "0,20|0,0" "$(wait_for '0,20|0,0' \
+  "rwcTest.effect($wl).rwcArgs[2].slots.slice(0, 2).map(s=>s.shape.slice(0, 2).map(Math.round).join()).join('|')")"
+eset shadow-distance 0
 # With the custom style gtk.css is not read, and an edit made meanwhile counts once it is off again.
 radius="''+rwcTest.effect($wl).rwcArgs[1][0]"
 printf 'window.csd { border-radius: 7px; }\n' > $ROOT/config/gtk-4.0/gtk.css

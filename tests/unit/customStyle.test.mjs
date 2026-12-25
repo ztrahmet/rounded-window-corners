@@ -62,12 +62,13 @@ test('the accent outline is the focused window\'s only, whatever the custom one'
     assert.equal(tiled.focused.outlineWidth, 0, 'a tiled window still has none');
 });
 
-test('the shadow moves away from where the light comes from', () => {
-    const offset = angle =>
-        round(styleWith({'shadow-angle': angle, 'shadow-distance': 10}).normal.focused.shadow.map(l => [l.dx, l.dy]));
-    assert.deepEqual(offset(90), [[0, 10], [0, 10], [0, 10]], 'light from above');
-    assert.deepEqual(offset(0), [[-10, 0], [-10, 0], [-10, 0]], 'light from the right');
-    assert.deepEqual(offset(180), [[10, 0], [10, 0], [10, 0]], 'light from the left');
+test('the shadow moves away from where the light comes from, each layer as far as it is soft', () => {
+    const offset = (angle, look = 'focused') =>
+        round(styleWith({'shadow-angle': angle, 'shadow-distance': 28}).normal[look].shadow.map(l => [l.dx, l.dy]));
+    assert.deepEqual(offset(90), [[0, 28], [0, 10], [0, 0]], 'light from above; the line around the window stays');
+    assert.deepEqual(offset(0), [[-28, 0], [-10, 0], [0, 0]], 'light from the right');
+    assert.deepEqual(offset(180), [[28, 0], [10, 0], [0, 0]], 'light from the left');
+    assert.deepEqual(offset(90, 'backdrop'), [[0, 28], [0, 0]], 'as far when unfocused');
 });
 
 test('blur and opacity scale libadwaita\'s layers in proportion', () => {
