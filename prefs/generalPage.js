@@ -9,6 +9,7 @@
 import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
+import Gtk from 'gi://Gtk';
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
@@ -36,15 +37,18 @@ class GeneralPage extends Adw.PreferencesPage {
             _('Not all of them round their own windows')));
         windows.add(switchRow('round-maximized', _('Round Maximized and Tiled Windows'),
             _('Without a shadow, as in libadwaita; fullscreen stays square')));
-        const overview = new Adw.ExpanderRow({
-            title: _('Round Overview Windows'),
-            subtitle: _('Off, the overview shows them as their apps draw them'),
-            show_enable_switch: true,
+        windows.add(switchRow('round-overview', _('Round Overview Windows'),
+            _('Off, the overview shows them as their apps draw them')));
+        const check = new Gtk.CheckButton({valign: Gtk.Align.CENTER});
+        settings.bind('round-overview-maximized', check, 'active', Gio.SettingsBindFlags.DEFAULT);
+        const included = new Adw.ActionRow({
+            title: _('Include Maximized and Tiled Windows'),
+            subtitle: _('Even if they are square elsewhere'),
+            activatable_widget: check,
         });
-        settings.bind('round-overview', overview, 'enable-expansion', Gio.SettingsBindFlags.DEFAULT);
-        overview.add_row(switchRow('round-overview-maximized', _('Include Maximized and Tiled Windows'),
-            _('Even if they are square elsewhere')));
-        windows.add(overview);
+        included.add_prefix(check);
+        settings.bind('round-overview', included, 'sensitive', Gio.SettingsBindFlags.GET);
+        windows.add(included);
         windows.add(switchRow('sharp-windows', _('Keep Windows Sharp (Experimental)'),
             _('At fractional scales and in the overview')));
 
