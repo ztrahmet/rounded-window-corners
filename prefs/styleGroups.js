@@ -1,5 +1,5 @@
 /**
- * Rows for a style: the general one, or an app's or toolkit's
+ * Rows for a style: the general one, or a window's, app's or toolkit's
  *
  * @author     Ahmet Öztürk <141689708+ztrahmet@users.noreply.github.com>
  * @copyright  2026 Ahmet Öztürk
@@ -65,13 +65,13 @@ export class GeneralStyle {
 }
 
 /**
- * An app's or toolkit's style, kept in app-styles or toolkit-styles.
+ * A window's, app's or toolkit's style, kept in window-styles, app-styles or toolkit-styles.
  */
 export class EntryStyle {
     /**
      * @param {Gio.Settings} settings
-     * @param {string} key - 'app-styles' or 'toolkit-styles'.
-     * @param {string} id - The app's desktop ID, or the toolkit.
+     * @param {string} key - 'window-styles', 'app-styles' or 'toolkit-styles'.
+     * @param {string} id - From windowId(), the app's desktop ID, or the toolkit.
      */
     constructor(settings, key, id) {
         this._settings = settings;
@@ -215,7 +215,7 @@ export function addStyleGroups(page, style, customSubtitle, parent = null) {
     });
     page.add(border);
 
-    // App and toolkit styles can inherit the method, and its width with it.
+    // All but the general style can inherit the method, and its width with it.
     const methods = parent ? [null, 'off', 'extend', 'clip'] : ['off', 'extend', 'clip'];
     const method = new Adw.ComboRow({
         title: _('Hide App Border'),

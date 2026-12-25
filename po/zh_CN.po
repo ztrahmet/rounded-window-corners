@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rounded-window-corners\n"
 "Report-Msgid-Bugs-To: https://github.com/ztrahmet/rounded-window-corners/issues\n"
-"POT-Creation-Date: 2026-12-22 20:31+0300\n"
+"POT-Creation-Date: 2026-12-25 09:20+0300\n"
 "PO-Revision-Date: 2026-11-06 04:25+0300\n"
 "Last-Translator: Ahmet Öztürk <141689708+ztrahmet@users.noreply.github.com>\n"
 "Language-Team: Chinese (simplified)\n"
@@ -64,8 +64,20 @@ msgid "Add App…"
 msgstr "添加应用…"
 
 #: prefs/appListGroup.js
-msgid "Add Toolkit"
-msgstr "添加工具集"
+msgid "Add Window or Toolkit"
+msgstr "添加窗口或工具集"
+
+#: prefs/appListGroup.js
+msgid "Window…"
+msgstr "窗口…"
+
+#: prefs/appListGroup.js
+msgid "Every window"
+msgstr "所有窗口"
+
+#: prefs/appListGroup.js prefs/windowChooser.js
+msgid "Edit Window"
+msgstr "编辑窗口"
 
 #: prefs/appListGroup.js
 msgid "Remove"
@@ -76,20 +88,8 @@ msgid "App Styles"
 msgstr "样式"
 
 #: prefs/appStylesPage.js
-msgid "Apps and Toolkits"
-msgstr "应用和工具集"
-
-#: prefs/appStylesPage.js
-msgid "An app’s style comes before its toolkit’s"
-msgstr "应用的样式优先于其工具集的样式"
-
-#: prefs/appStylesPage.js
-msgid "Needs Round libadwaita Apps"
-msgstr "需要开启“为 libadwaita 应用启用圆角”"
-
-#: prefs/appStylesPage.js
-msgid "Needs Round libhandy Apps"
-msgstr "需要开启“为 libhandy 应用启用圆角”"
+msgid "Replaces the app, toolkit and general styles"
+msgstr "替代应用样式、工具集样式和常规样式"
 
 #: prefs/appStylesPage.js
 msgid "Replaces the toolkit and general styles"
@@ -98,6 +98,22 @@ msgstr "替代工具集样式和常规样式"
 #: prefs/appStylesPage.js
 msgid "Replaces the general style"
 msgstr "替代常规样式"
+
+#: prefs/appStylesPage.js
+msgid "Windows, Apps and Toolkits"
+msgstr "窗口、应用和工具集"
+
+#: prefs/appStylesPage.js
+msgid "A window’s style comes before its app’s, and an app’s before its toolkit’s"
+msgstr "窗口的样式优先于其应用的样式，应用的样式优先于其工具集的样式"
+
+#: prefs/appStylesPage.js
+msgid "Needs Round libadwaita Apps"
+msgstr "需要开启“为 libadwaita 应用启用圆角”"
+
+#: prefs/appStylesPage.js
+msgid "Needs Round libhandy Apps"
+msgstr "需要开启“为 libhandy 应用启用圆角”"
 
 #: prefs/appsPage.js
 msgid "Apps"
@@ -199,7 +215,7 @@ msgstr "重置所有设置？"
 msgid "Every switch, list and style goes back to its default"
 msgstr "所有开关、列表和样式都将恢复为默认值"
 
-#: prefs/generalPage.js
+#: prefs/generalPage.js prefs/windowChooser.js
 msgid "Cancel"
 msgstr "取消"
 
@@ -318,3 +334,31 @@ msgstr "宽度 %d 像素，不透明度 %s"
 #, javascript-format
 msgid "Light angle %d°, distance %d px, blur %d px, opacity %s"
 msgstr "光照角度 %d°，距离 %d 像素，模糊 %d 像素，不透明度 %s"
+
+#: prefs/windowChooser.js
+msgid "Save"
+msgstr "保存"
+
+#: prefs/windowChooser.js
+msgid "Add"
+msgstr "添加"
+
+#: prefs/windowChooser.js
+msgid "Pick Window"
+msgstr "选取窗口"
+
+#: prefs/windowChooser.js
+msgid "Window Class"
+msgstr "窗口类"
+
+#: prefs/windowChooser.js
+msgid "Window Title"
+msgstr "窗口标题"
+
+#: prefs/windowChooser.js
+msgid "Clear the title to choose every window of the class"
+msgstr "清空标题可选择该类的所有窗口"
+
+#: prefs/windowChooser.js
+msgid "Add Window"
+msgstr "添加窗口"

@@ -45,8 +45,9 @@ gnome-extensions prefs rounded-window-corners@ztrahmet.github.io
 </div>
 
 - **General**: which kinds of windows are rounded, and the general style.
-- **Apps**: the apps and toolkits that are never rounded, or the only ones that are.
-- **App Styles**: apps and toolkits with a style of their own.
+- **Apps**: the apps, toolkits and single windows that are never rounded, or the only ones
+  that are.
+- **App Styles**: windows, apps and toolkits with a style of their own.
 
 **Reset All Settings…** at the bottom of the General tab brings everything back to how it
 was installed.
@@ -60,10 +61,10 @@ clear margin, as some Tauri, Electron and Qt apps do.
 ```mermaid
 flowchart LR
     window([A window]) --> list{Active list}
-    list -- Allowlist --> allowlisted{Its app or toolkit<br>on the list?}
+    list -- Allowlist --> allowlisted{The window, its app<br>or toolkit on the list?}
     allowlisted -- Yes --> rounded1([Rounded])
     allowlisted -- No --> left1([Left alone])
-    list -- Blocklist --> blocklisted{Its app or toolkit<br>on the list?}
+    list -- Blocklist --> blocklisted{The window, its app<br>or toolkit on the list?}
     blocklisted -- Yes --> left2([Left alone])
     blocklisted -- No --> switch{A libadwaita or libhandy<br>app with its switch off?}
     switch -- Yes --> left3([Left alone])
@@ -75,6 +76,11 @@ flowchart LR
   windows.
 - The **Apps** tab holds the blocklist and the allowlist. Switching the active list keeps
   both.
+- To list a single window, like a splash screen, open the menu next to the add button and
+  choose **Window…**. Pick the window on the screen, or type its class and title. All
+  windows of an app often share one class, so the title tells them apart, and it has to
+  match exactly. Windows with the same class and title count as one. Clear the title to
+  list every window of the class, which also works for an app that isn't in the app list.
 - **Round Maximized and Tiled Windows** keeps the corners and outline of those windows, but
   not their shadow, as in libadwaita. The outline is always drawn inside, as there is no
   room around them. Fullscreen windows always stay square.
@@ -93,13 +99,16 @@ A window takes its look from the first of these whose **Custom Style** is on:
 
 ```mermaid
 flowchart LR
-    app[Its app's style] -- off --> toolkit[Its toolkit's style] -- off --> general[The general style] -- off --> adw[libadwaita<br>and your gtk.css]
+    own[Its own style] -- off --> app[Its app's style] -- off --> toolkit[Its toolkit's style] -- off --> general[The general style] -- off --> adw[libadwaita<br>and your gtk.css]
 ```
 
 So with none of them on, a window looks like a libadwaita window, following your
 `gtk.css`, light and dark, and high contrast. Styles only decide the look: a libadwaita or
 libhandy app with a style of its own still needs its switch on, or a place on the
 allowlist, to be rounded.
+
+A single window gets a style of its own in the App Styles tab, the same way as it is added
+to a list.
 
 For example, say **GTK 3 Apps** has its custom style on, and you add a GTK 3 app with its
 own switch left off. That app keeps the GTK 3 style, but can still hide its border its own
@@ -140,10 +149,10 @@ to it. Here, the app draws a red 1 px border:
 
 </div>
 
-**Width** sets how wide the app's border is, for Extend and Clip. App and toolkit styles
-also offer **Inherit**, which does what the toolkit's style does, or else the general one.
+**Width** sets how wide the app's border is, for Extend and Clip. All but the general style
+also offer **Inherit**, which does what the next of a window's styles does.
 
-Each style sets this whether its custom switch is on or off. App and toolkit styles start
+Each style sets this whether its custom switch is on or off. All but the general one start
 on Inherit, except the four toolkits listed out of the box, Chromium and Electron, Firefox,
 GTK 4 and GTK 3. Those start on Off: they draw little or no border, and painting over one
 would stretch their content at the edges.

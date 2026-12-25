@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rounded-window-corners\n"
 "Report-Msgid-Bugs-To: https://github.com/ztrahmet/rounded-window-corners/issues\n"
-"POT-Creation-Date: 2026-12-22 20:31+0300\n"
+"POT-Creation-Date: 2026-12-25 09:20+0300\n"
 "PO-Revision-Date: 2026-11-05 12:56+0300\n"
 "Last-Translator: Ahmet Öztürk <141689708+ztrahmet@users.noreply.github.com>\n"
 "Language-Team: Turkish\n"
@@ -64,8 +64,20 @@ msgid "Add App…"
 msgstr "Uygulama Ekle…"
 
 #: prefs/appListGroup.js
-msgid "Add Toolkit"
-msgstr "Araç Takımı Ekle"
+msgid "Add Window or Toolkit"
+msgstr "Pencere veya Araç Takımı Ekle"
+
+#: prefs/appListGroup.js
+msgid "Window…"
+msgstr "Pencere…"
+
+#: prefs/appListGroup.js
+msgid "Every window"
+msgstr "Her pencere"
+
+#: prefs/appListGroup.js prefs/windowChooser.js
+msgid "Edit Window"
+msgstr "Pencereyi Düzenle"
 
 #: prefs/appListGroup.js
 msgid "Remove"
@@ -76,20 +88,8 @@ msgid "App Styles"
 msgstr "Biçimler"
 
 #: prefs/appStylesPage.js
-msgid "Apps and Toolkits"
-msgstr "Uygulamalar ve Araç Takımları"
-
-#: prefs/appStylesPage.js
-msgid "An app’s style comes before its toolkit’s"
-msgstr "Uygulamanın biçimi, araç takımınınkinden önce gelir"
-
-#: prefs/appStylesPage.js
-msgid "Needs Round libadwaita Apps"
-msgstr "“libadwaita Uygulamalarını Yuvarlat” gerekir"
-
-#: prefs/appStylesPage.js
-msgid "Needs Round libhandy Apps"
-msgstr "“libhandy Uygulamalarını Yuvarlat” gerekir"
+msgid "Replaces the app, toolkit and general styles"
+msgstr "Uygulama, araç takımı ve genel biçimler yerine kullanılır"
 
 #: prefs/appStylesPage.js
 msgid "Replaces the toolkit and general styles"
@@ -98,6 +98,22 @@ msgstr "Araç takımı ve genel biçimler yerine kullanılır"
 #: prefs/appStylesPage.js
 msgid "Replaces the general style"
 msgstr "Genel biçim yerine kullanılır"
+
+#: prefs/appStylesPage.js
+msgid "Windows, Apps and Toolkits"
+msgstr "Pencereler, Uygulamalar ve Araç Takımları"
+
+#: prefs/appStylesPage.js
+msgid "A window’s style comes before its app’s, and an app’s before its toolkit’s"
+msgstr "Pencerenin biçimi uygulamasınınkinden, uygulamanın biçimi de araç takımınınkinden önce gelir"
+
+#: prefs/appStylesPage.js
+msgid "Needs Round libadwaita Apps"
+msgstr "“libadwaita Uygulamalarını Yuvarlat” gerekir"
+
+#: prefs/appStylesPage.js
+msgid "Needs Round libhandy Apps"
+msgstr "“libhandy Uygulamalarını Yuvarlat” gerekir"
 
 #: prefs/appsPage.js
 msgid "Apps"
@@ -199,7 +215,7 @@ msgstr "Tüm Ayarlar Sıfırlansın mı?"
 msgid "Every switch, list and style goes back to its default"
 msgstr "Tüm anahtarlar, listeler ve biçimler varsayılanlarına döner"
 
-#: prefs/generalPage.js
+#: prefs/generalPage.js prefs/windowChooser.js
 msgid "Cancel"
 msgstr "İptal"
 
@@ -318,3 +334,31 @@ msgstr "Genişlik %d px, opaklık %s"
 #, javascript-format
 msgid "Light angle %d°, distance %d px, blur %d px, opacity %s"
 msgstr "Işık açısı %d°, uzaklık %d px, bulanıklık %d px, opaklık %s"
+
+#: prefs/windowChooser.js
+msgid "Save"
+msgstr "Kaydet"
+
+#: prefs/windowChooser.js
+msgid "Add"
+msgstr "Ekle"
+
+#: prefs/windowChooser.js
+msgid "Pick Window"
+msgstr "Pencere Seç"
+
+#: prefs/windowChooser.js
+msgid "Window Class"
+msgstr "Pencere Sınıfı"
+
+#: prefs/windowChooser.js
+msgid "Window Title"
+msgstr "Pencere Başlığı"
+
+#: prefs/windowChooser.js
+msgid "Clear the title to choose every window of the class"
+msgstr "Sınıfın her penceresini seçmek için başlığı boşaltın"
+
+#: prefs/windowChooser.js
+msgid "Add Window"
+msgstr "Pencere Ekle"

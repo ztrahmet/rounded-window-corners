@@ -501,6 +501,73 @@ chk "settings: an allowlisted toolkit is rounded whatever its switch" "false,fal
   "$(wait_for false,false,true "$states")"
 eset allowlist-toolkits "[]"; eset use-allowlist false
 
+# Single windows, by class and title (#49). The Wayland and the X11 window have the same title.
+WL_CLASS=$(val "$wl.metaWindow.get_wm_class()")
+eset blocklist-windows "['$WL_CLASS\nrwc']"
+chk "settings: a window blocklisted by its class and title is not rounded" "false,true,false" \
+  "$(wait_for false,true,false "$states")"
+eset blocklist-windows "['$WL_CLASS\nanother title', '\nrwc']"
+chk "settings: without a class, every window with the title is" "false,false,false" \
+  "$(wait_for false,false,false "$states")"
+eset blocklist-windows "['$WL_CLASS\n']"
+chk "settings: and without a title, every window of the class" "false,true,false" \
+  "$(wait_for false,true,false "$states")"
+eset blocklist-windows "['\nrwc-splash']"
+wait_for true,true,false "$states" >/dev/null
+retitle() {
+  DISPLAY=$XDISPLAY XAUTHORITY=$XAUTH GDK_BACKEND=x11 gjs -c '
+    imports.gi.versions.Gdk = imports.gi.versions.GdkX11 = "3.0";
+    const {Gdk, GdkX11} = imports.gi; Gdk.init([]); const display = Gdk.Display.get_default();
+    GdkX11.X11Window.foreign_new_for_display(display, Number(ARGV[0])).set_title(ARGV[1]); display.sync();' \
+    $XID "$1" 2>/dev/null
+  need "$1" "$x11.metaWindow.title" "the X11 window's title did not change"
+}
+# Read at once, as below.
+retitle rwc-splash
+chk "settings: a window that takes a blocklisted title is not rounded" "false" "$(val "$(rounded "$x11")")"
+retitle rwc
+chk "settings: and it is rounded again once it loses it" "true" "$(val "$(rounded "$x11")")"
+eset blocklist-windows "[]"; eset use-allowlist true; eset allowlist-windows "['$WL_CLASS\nrwc']"
+chk "settings: with the allowlist, a window on it is rounded" "true,false,false" \
+  "$(wait_for true,false,false "$states")"
+eset allowlist-windows "[]"; eset use-allowlist false
+
+# The preferences ask the Shell for a window over D-Bus, and get the one that is clicked.
+pick() {
+  DBUS_SESSION_BUS_ADDRESS=$BUS timeout 20 gdbus call --session --dest org.gnome.Shell \
+    --object-path /io/github/ztrahmet/RoundedWindowCorners \
+    --method io.github.ztrahmet.RoundedWindowCorners.PickWindow > $ROOT/picked 2>&1 &
+  PICK=$!
+  wait_for true "''+!!global.stage.get_grab_actor()" >/dev/null
+}
+# The pointer starts in the hot corner, which would hold it back or open the overview.
+gset set org.gnome.desktop.interface enable-hot-corners false
+need 0 "''+Main.layoutManager.hotCorners.length" "the hot corner did not turn off"
+ev "$wl.metaWindow.activate(global.get_current_time()); const {Clutter, GLib} = imports.gi;
+    globalThis.rwcAt = global.get_pointer();
+    globalThis.rwcPointer = global.stage.context.get_backend().get_default_seat()
+      .create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+    globalThis.rwcMove = (x, y) => rwcPointer.notify_absolute_motion(GLib.get_monotonic_time(), x, y); 0" >/dev/null
+pick
+# The Shell's picker has a label mid-screen, over the window, which must not be picked.
+ev "const r=$wl.metaWindow.get_frame_rect(); rwcMove(r.x + r.width / 2, r.y + r.height / 2); 0" >/dev/null
+wait_for true "''+!!Main.extensionManager.lookup('$UUID').stateObj._picker?._inspector?._target" >/dev/null
+for state in PRESSED RELEASED; do
+  ev "rwcPointer.notify_button(imports.gi.GLib.get_monotonic_time(), imports.gi.Clutter.BUTTON_PRIMARY,
+        imports.gi.Clutter.ButtonState.$state); 0" >/dev/null
+done
+wait $PICK
+chk "the preferences get the class and title of the window that is clicked" "('$WL_CLASS', 'rwc')" \
+  "$(cat $ROOT/picked)"
+pick
+disable_ext
+wait $PICK
+chk "disabling the extension ends a pick" "('', '')|false" \
+  "$(cat $ROOT/picked)|$(val "''+!!global.stage.get_grab_actor()")"
+ev "Main.extensionManager.enableExtension('$UUID'); rwcMove(rwcAt[0], rwcAt[1]); 0" >/dev/null
+gset reset org.gnome.desktop.interface enable-hot-corners
+wait_for true,true,false "$states" >/dev/null
+
 # A Wine app is told by Wine's ntdll.so, before the toolkits it may load too: here a copy of zlib named like it.
 mkdir -p $ROOT/wine/x86_64-unix
 cp "$(ldconfig -p | awk '/libz\.so\.1 /{print $NF; exit}')" $ROOT/wine/x86_64-unix/ntdll.so
@@ -678,6 +745,16 @@ entries="[$wl,$x11,$adw].map(a=>rwcTest.rounded(a) && rwcTest.effect(a).rwcArgs[
 chk "settings: app and toolkit styles come before the general one" "4,21,false" "$(wait_for 4,21,false "$entries")"
 eset round-libadwaita-apps true
 chk "settings: and the libadwaita app's entry styles it once its switch is on" "4,21,9" "$(wait_for 4,21,9 "$entries")"
+eset window-styles "{'$WL_CLASS\n': {'custom-style': <true>, 'corner-radius': <30>},
+  '$WL_CLASS\nrwc': {'custom-style': <true>, 'corner-radius': <25>}}"
+chk "settings: a window's style comes before its app's and toolkit's, and with a title before its class's" "25,21,9" \
+  "$(wait_for 25,21,9 "$entries")"
+eset window-styles "{'\nrwc-splash': {'custom-style': <true>, 'corner-radius': <25>}}"
+wait_for 4,21,9 "$entries" >/dev/null
+retitle rwc-splash
+chk "settings: a window that takes a title with a style takes the style" "4,25,9" "$(val "$entries")"
+retitle rwc
+eset window-styles "{}"
 # Values of the wrong type or out of range keep their defaults.
 eset toolkit-styles \
   "{'gtk3': {'custom-style': <true>, 'corner-radius': <'4'>, 'outline-width': <99>, 'outline-position': <'nowhere'>}}"

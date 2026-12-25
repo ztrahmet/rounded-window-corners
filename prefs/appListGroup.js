@@ -1,5 +1,5 @@
 /**
- * A list of toolkits and apps, kept in two settings keys
+ * A list of toolkits, apps and single windows, kept in three settings keys
  *
  * @author     Ahmet Öztürk <141689708+ztrahmet@users.noreply.github.com>
  * @copyright  2026 Ahmet Öztürk
@@ -15,7 +15,9 @@ import Gtk from 'gi://Gtk';
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {TOOLKITS} from '../lib/toolkitProbe.js';
+import {parseWindowId} from '../lib/windowId.js';
 import {appRow, chooseApp, installedApps} from './appChooser.js';
+import {chooseWindow} from './windowChooser.js';
 
 // The names of the toolkits the extension recognizes.
 function toolkitNames() {
@@ -32,23 +34,37 @@ function toolkitNames() {
     ]);
 }
 
+function iconRow(title, subtitle, icon) {
+    const row = new Adw.ActionRow({title, subtitle, use_markup: false});
+    const image = Gtk.Image.new_from_icon_name(icon);
+    image.icon_size = Gtk.IconSize.LARGE;
+    row.add_prefix(image);
+    return row;
+}
+
+function flatButton(icon, tooltip) {
+    return new Gtk.Button({icon_name: icon, tooltip_text: tooltip, css_classes: ['flat'], valign: Gtk.Align.CENTER});
+}
+
 export const AppListGroup = GObject.registerClass(
 class AppListGroup extends Adw.PreferencesGroup {
     /**
      * @param {Gio.Settings} settings
      * @param {string} key - The key holding the apps, by desktop ID: a list, or styles by ID.
      * @param {string} toolkitKey - The key holding the toolkits, as key holds the apps.
+     * @param {string} windowKey - The key holding single windows, from windowId(), as key holds the apps.
      * @param {object} params
      * @param {string} params.title
      * @param {string} params.description
      * @param {Map<string, string>} [params.notes] - Notes on some toolkits.
      * @param {?function(string, string, string): void} [params.open] - Opens an entry's page: key, ID, name.
      */
-    constructor(settings, key, toolkitKey, {title, description, notes = new Map(), open = null}) {
+    constructor(settings, key, toolkitKey, windowKey, {title, description, notes = new Map(), open = null}) {
         super({title, description});
         this._settings = settings;
         this._key = key;
         this._toolkitKey = toolkitKey;
+        this._windowKey = windowKey;
         this._notes = notes;
         this._open = open;
         this._rows = [];
@@ -56,7 +72,7 @@ class AppListGroup extends Adw.PreferencesGroup {
         this._add = new Adw.SplitButton({
             icon_name: 'list-add-symbolic',
             tooltip_text: _('Add App…'),
-            dropdown_tooltip: _('Add Toolkit'),
+            dropdown_tooltip: _('Add Window or Toolkit'),
             css_classes: ['flat'],
             valign: Gtk.Align.CENTER,
         });
@@ -65,21 +81,25 @@ class AppListGroup extends Adw.PreferencesGroup {
 
         const addToolkit = new Gio.SimpleAction({name: 'add-toolkit', parameter_type: new GLib.VariantType('s')});
         addToolkit.connect('activate', (_action, id) => this._append(toolkitKey, id.unpack()));
+        const addWindow = new Gio.SimpleAction({name: 'add-window'});
+        addWindow.connect('activate',
+            () => chooseWindow(this, this._ids(windowKey), id => this._append(windowKey, id)));
         const actions = new Gio.SimpleActionGroup();
         actions.add_action(addToolkit);
+        actions.add_action(addWindow);
         this.insert_action_group('list', actions);
 
         // GTK 4's destroy only runs on dispose, which a live settings handler prevents.
         let changed = [];
         this.connect('map', () => {
-            changed = [key, toolkitKey].map(k => settings.connect(`changed::${k}`, () => this._fill()));
+            changed = [key, toolkitKey, windowKey].map(k => settings.connect(`changed::${k}`, () => this._fill()));
             this._fill();
         });
         this.connect('unmap', () => changed.forEach(id => settings.disconnect(id)));
         this._fill();
     }
 
-    // Lists of apps or toolkits are string arrays, their styles dictionaries by ID.
+    // Lists of apps, toolkits or windows are string arrays, their styles dictionaries by ID.
     _ids(key) {
         const value = this._settings.get_value(key).deepUnpack();
         return Array.isArray(value) ? value : Object.keys(value);
@@ -106,40 +126,55 @@ class AppListGroup extends Adw.PreferencesGroup {
         this._settings.set_value(key, new GLib.Variant('a{sa{sv}}', value));
     }
 
+    _rename(key, id, to) {
+        const renamed = other => other === id ? to : other;
+        const value = this._settings.get_value(key).deepUnpack();
+        if (Array.isArray(value)) {
+            this._settings.set_strv(key, value.map(renamed));
+            return;
+        }
+        const styles = Object.fromEntries(Object.entries(value).map(([other, style]) => [renamed(other), style]));
+        this._settings.set_value(key, new GLib.Variant('a{sa{sv}}', styles));
+    }
+
     _fill() {
         for (const row of this._rows)
             this.remove(row);
         this._rows = [];
 
         const added = this._ids(this._toolkitKey);
-        const menu = new Gio.Menu();
+        const toolkits = new Gio.Menu();
         const names = toolkitNames();
         for (const [id] of TOOLKITS) {
             const name = names.get(id);
-            if (added.includes(id)) {
-                const row = new Adw.ActionRow({title: name, subtitle: this._notes.get(id) ?? '', use_markup: false});
-                const image = Gtk.Image.new_from_icon_name('view-app-grid-symbolic');
-                image.icon_size = Gtk.IconSize.LARGE;
-                row.add_prefix(image);
-                this._addRow(row, this._toolkitKey, id);
-            } else {
-                menu.append(name, `list.add-toolkit::${id}`);
-            }
+            if (added.includes(id))
+                this._addRow(iconRow(name, this._notes.get(id) ?? '', 'view-app-grid-symbolic'), this._toolkitKey, id);
+            else
+                toolkits.append(name, `list.add-toolkit::${id}`);
         }
+        const menu = new Gio.Menu();
+        menu.append(_('Window…'), 'list.add-window');
+        menu.append_section(null, toolkits);
         this._add.menu_model = menu;
 
         const apps = installedApps();
         for (const id of this._ids(this._key))
             this._addRow(appRow(id, apps.get(id)), this._key, id);
+
+        const windows = this._ids(this._windowKey);
+        for (const id of windows) {
+            const {wmClass, title} = parseWindowId(id);
+            const row = iconRow(title || wmClass, title ? wmClass : _('Every window'), 'focus-windows-symbolic');
+            const edit = flatButton('document-edit-symbolic', _('Edit Window'));
+            edit.connect('clicked', () => chooseWindow(this, windows.filter(other => other !== id),
+                to => this._rename(this._windowKey, id, to), id));
+            row.add_suffix(edit);
+            this._addRow(row, this._windowKey, id);
+        }
     }
 
     _addRow(row, key, id) {
-        const remove = new Gtk.Button({
-            icon_name: 'user-trash-symbolic',
-            tooltip_text: _('Remove'),
-            css_classes: ['flat'],
-            valign: Gtk.Align.CENTER,
-        });
+        const remove = flatButton('user-trash-symbolic', _('Remove'));
         remove.connect('clicked', () => this._remove(key, id));
         row.add_suffix(remove);
 

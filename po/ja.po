@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rounded-window-corners\n"
 "Report-Msgid-Bugs-To: https://github.com/ztrahmet/rounded-window-corners/issues\n"
-"POT-Creation-Date: 2026-12-22 20:31+0300\n"
+"POT-Creation-Date: 2026-12-25 09:20+0300\n"
 "PO-Revision-Date: 2026-11-06 04:25+0300\n"
 "Last-Translator: Ahmet Öztürk <141689708+ztrahmet@users.noreply.github.com>\n"
 "Language-Team: Japanese\n"
@@ -64,8 +64,20 @@ msgid "Add App…"
 msgstr "アプリを追加…"
 
 #: prefs/appListGroup.js
-msgid "Add Toolkit"
-msgstr "ツールキットを追加"
+msgid "Add Window or Toolkit"
+msgstr "ウィンドウまたはツールキットを追加"
+
+#: prefs/appListGroup.js
+msgid "Window…"
+msgstr "ウィンドウ…"
+
+#: prefs/appListGroup.js
+msgid "Every window"
+msgstr "すべてのウィンドウ"
+
+#: prefs/appListGroup.js prefs/windowChooser.js
+msgid "Edit Window"
+msgstr "ウィンドウを編集"
 
 #: prefs/appListGroup.js
 msgid "Remove"
@@ -76,20 +88,8 @@ msgid "App Styles"
 msgstr "スタイル"
 
 #: prefs/appStylesPage.js
-msgid "Apps and Toolkits"
-msgstr "アプリとツールキット"
-
-#: prefs/appStylesPage.js
-msgid "An app’s style comes before its toolkit’s"
-msgstr "アプリのスタイルはツールキットのスタイルより優先されます"
-
-#: prefs/appStylesPage.js
-msgid "Needs Round libadwaita Apps"
-msgstr "“libadwaita アプリの角を丸める”をオンにする必要があります"
-
-#: prefs/appStylesPage.js
-msgid "Needs Round libhandy Apps"
-msgstr "“libhandy アプリの角を丸める”をオンにする必要があります"
+msgid "Replaces the app, toolkit and general styles"
+msgstr "アプリ、ツールキット、全般のスタイルを置き換えます"
 
 #: prefs/appStylesPage.js
 msgid "Replaces the toolkit and general styles"
@@ -98,6 +98,22 @@ msgstr "ツールキットと全般のスタイルを置き換えます"
 #: prefs/appStylesPage.js
 msgid "Replaces the general style"
 msgstr "全般のスタイルを置き換えます"
+
+#: prefs/appStylesPage.js
+msgid "Windows, Apps and Toolkits"
+msgstr "ウィンドウ、アプリ、ツールキット"
+
+#: prefs/appStylesPage.js
+msgid "A window’s style comes before its app’s, and an app’s before its toolkit’s"
+msgstr "ウィンドウのスタイルはアプリのスタイルより、アプリのスタイルはツールキットのスタイルより優先されます"
+
+#: prefs/appStylesPage.js
+msgid "Needs Round libadwaita Apps"
+msgstr "“libadwaita アプリの角を丸める”をオンにする必要があります"
+
+#: prefs/appStylesPage.js
+msgid "Needs Round libhandy Apps"
+msgstr "“libhandy アプリの角を丸める”をオンにする必要があります"
 
 #: prefs/appsPage.js
 msgid "Apps"
@@ -199,7 +215,7 @@ msgstr "すべての設定をリセットしますか?"
 msgid "Every switch, list and style goes back to its default"
 msgstr "すべてのスイッチ、リスト、スタイルがデフォルトに戻ります"
 
-#: prefs/generalPage.js
+#: prefs/generalPage.js prefs/windowChooser.js
 msgid "Cancel"
 msgstr "キャンセル"
 
@@ -318,3 +334,31 @@ msgstr "幅 %d px、不透明度 %s"
 #, javascript-format
 msgid "Light angle %d°, distance %d px, blur %d px, opacity %s"
 msgstr "光の角度 %d°、距離 %d px、ぼかし %d px、不透明度 %s"
+
+#: prefs/windowChooser.js
+msgid "Save"
+msgstr "保存"
+
+#: prefs/windowChooser.js
+msgid "Add"
+msgstr "追加"
+
+#: prefs/windowChooser.js
+msgid "Pick Window"
+msgstr "ウィンドウを選択"
+
+#: prefs/windowChooser.js
+msgid "Window Class"
+msgstr "ウィンドウクラス"
+
+#: prefs/windowChooser.js
+msgid "Window Title"
+msgstr "ウィンドウタイトル"
+
+#: prefs/windowChooser.js
+msgid "Clear the title to choose every window of the class"
+msgstr "タイトルを空にすると、このクラスのすべてのウィンドウが対象になります"
+
+#: prefs/windowChooser.js
+msgid "Add Window"
+msgstr "ウィンドウを追加"
