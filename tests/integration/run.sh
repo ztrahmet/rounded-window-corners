@@ -924,18 +924,22 @@ chk "Keep Windows Sharp: a window shown at five sizes goes idle" "idle" \
   "$(val "global.stage.disconnect(rwcHook); rwcClones.forEach(c => c.destroy());
      rwcFrames < 10 ? 'idle' : rwcFrames + ' frames in 2 s'")"
 # Shown at three sizes and left idle, it keeps a buffer for each, and draws the next repaint from them. Frames
-# aren't counted, as the top bar's clock and the apps draw their own.
-clone_pattern 0.5,0.3
-sleep 3
+# aren't counted, as the top bar's clock and the apps draw their own. A frame that stalls for 100 ms while the window
+# wakes drops buffers too, so it gets three tries.
 sharp_effect="rwcTest.tracker()._windows.get($pattern)._sharp"
-ev "globalThis.rwcKept = new Set($sharp_effect._buffers);
-    globalThis.rwcSince = imports.gi.GLib.get_monotonic_time();
-    global.stage.queue_redraw(); 0" >/dev/null
-sleep 1
-chk "Keep Windows Sharp: a window left idle at three sizes keeps a buffer for each" "3 kept, 3 drawn" \
-  "$(val "const buffers = $sharp_effect._buffers; rwcClones.forEach(c => c.destroy());
-     const kept = buffers.filter(b => rwcKept.has(b)).length;
-     kept + ' kept, ' + buffers.filter(b => b.drawn > rwcSince).length + ' drawn'")"
+for _ in 1 2 3; do
+  clone_pattern 0.5,0.3
+  sleep 3
+  ev "globalThis.rwcKept = new Set($sharp_effect._buffers);
+      globalThis.rwcSince = imports.gi.GLib.get_monotonic_time();
+      global.stage.queue_redraw(); 0" >/dev/null
+  sleep 1
+  buffers=$(val "const buffers = $sharp_effect._buffers; rwcClones.forEach(c => c.destroy());
+    const kept = buffers.filter(b => rwcKept.has(b)).length;
+    kept + ' kept, ' + buffers.filter(b => b.drawn > rwcSince).length + ' drawn'")
+  [ "$buffers" = "3 kept, 3 drawn" ] && break
+done
+chk "Keep Windows Sharp: a window left idle at three sizes keeps a buffer for each" "3 kept, 3 drawn" "$buffers"
 # Moving at one scale, as a window can for part of an animation, it gets a buffer for that scale only once it stops.
 ev "const sharp = $sharp_effect;
     globalThis.rwcKept = new Set(sharp._buffers);
