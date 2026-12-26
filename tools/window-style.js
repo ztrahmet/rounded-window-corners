@@ -87,12 +87,15 @@ function readLook(window, state) {
     if (drawn(window, 'render_focus').length > 0)
         window.add_css_class('rwc-solid');
     const outline = drawn(window, 'render_focus').find(node => node instanceof Gsk.BorderNode);
+    const background = drawn(window, 'render_background');
+    const clip = background.find(node => node instanceof Gsk.RoundedClipNode);
     const [outlineWidth] = outline?.get_widths() ?? [0];
     // GTK leaves no room around a maximized window, so none of its shadow shows.
     const shadows = window.has_css_class('maximized')
         ? []
-        : drawn(window, 'render_background').filter(node => node instanceof Gsk.OutsetShadowNode);
+        : background.filter(node => node instanceof Gsk.OutsetShadowNode);
     return {
+        radii: clip ? clip.get_clip().corner.map(corner => corner.width) : [0, 0, 0, 0],
         outlineWidth,
         outlineOffset: outline ? -outline.get_outline().bounds.origin.x - outlineWidth : 0,
         outlineColor: outline ? rgba(outline.get_colors()[0]) : [0, 0, 0, 0],
@@ -108,10 +111,10 @@ function readLook(window, state) {
 
 function readState(window, classes) {
     window.set_css_classes(['background', 'csd', ...classes]);
-    const focused = readLook(window, Gtk.StateFlags.FOCUS_WITHIN);
-    const clip = drawn(window, 'render_background').find(node => node instanceof Gsk.RoundedClipNode);
-    const radii = clip ? clip.get_clip().corner.map(corner => corner.width) : [0, 0, 0, 0];
-    return {radii, focused, backdrop: readLook(window, Gtk.StateFlags.BACKDROP)};
+    return {
+        focused: readLook(window, Gtk.StateFlags.FOCUS_WITHIN),
+        backdrop: readLook(window, Gtk.StateFlags.BACKDROP),
+    };
 }
 
 // Given by the Shell, which knows of a change before others can read it. Portals may not be running yet at login, and

@@ -61,7 +61,6 @@ test('a compiled style has each look\'s slots, and room for both looks of each s
         'the shadow, the tiled line, nothing; and a pixel');
     assert.deepEqual(normal.focused.slots, compileShadow(style.normal.focused.shadow));
     assert.deepEqual(normal.backdrop.slots, compileShadow(style.normal.backdrop.shadow));
-    assert.deepEqual(tiled.radii, [0, 0, 0, 0]);
     assert.deepEqual([normal.draws, tiled.draws, maximized.draws], [true, true, false],
         'a maximized window draws nothing');
     const unlined = {
@@ -70,6 +69,8 @@ test('a compiled style has each look\'s slots, and room for both looks of each s
         backdrop: {...style.tiled.backdrop, shadow: []},
     };
     assert.equal(compileStyle({...style, tiled: unlined}).tiled.draws, false);
+    const rounded = {...unlined, backdrop: {...unlined.backdrop, radii: [0, 0, 4, 4]}};
+    assert.equal(compileStyle({...style, tiled: rounded}).tiled.draws, true, 'corners alone, in one look');
     const outside = compileStyle({
         ...style,
         normal: {...style.normal, focused: {...style.normal.focused, outlineWidth: 30, outlineOffset: 0}},
@@ -79,14 +80,14 @@ test('a compiled style has each look\'s slots, and room for both looks of each s
 
 test('kept rounded, tiled and maximized have the normal corners and outline, inside, and their own shadow', () => {
     const outlined = (look, outlineOffset) => ({...look, outlineWidth: 3, outlineOffset, outlineColor: [1, 0, 0, 1]});
-    const {radii, focused, backdrop} = LIBADWAITA.normal;
+    const {focused, backdrop} = LIBADWAITA.normal;
     const {normal, tiled, maximized, rounded} = compileStyle({
         ...LIBADWAITA,
-        normal: {radii, focused: outlined(focused, 0), backdrop: outlined(backdrop, -5)},
+        normal: {focused: outlined(focused, 0), backdrop: outlined(backdrop, -5)},
     });
     assert.equal(rounded.normal, normal, 'the same look, so switching redraws no normal window');
     for (const [state, own] of [[rounded.tiled, tiled], [rounded.maximized, maximized]]) {
-        assert.deepEqual(state.radii, [15, 15, 15, 15]);
+        assert.deepEqual([state.focused.radii, state.backdrop.radii], [normal.focused.radii, normal.backdrop.radii]);
         assert.deepEqual([state.focused.outlineWidth, state.focused.outlineColor], [3, normal.focused.outlineColor]);
         assert.deepEqual([state.focused.outlineOffset, state.backdrop.outlineOffset], [-3, -5], 'none of it outside');
         assert.deepEqual([state.focused.slots, state.backdrop.slots], [own.focused.slots, own.backdrop.slots]);

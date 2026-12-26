@@ -34,7 +34,7 @@ const rwcTest = {
         const update = proto.update;
         proto.update = function (...args) {
             this.rwcArgs = args;
-            rwcTest.radii.push(args[1][0]);
+            rwcTest.radii.push(args[1].radii[0]);
             return update.apply(this, args);
         };
         proto.rwcSpied = true;

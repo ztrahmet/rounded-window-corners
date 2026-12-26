@@ -290,7 +290,7 @@ chk "offscreen padding is still +3, and the effect has painted" "true|true" \
 
 # gtk.css edits must reach the effect live. At a radius of 0 the window keeps its outline and shadow, as in libadwaita.
 mkdir -p $ROOT/config/gtk-4.0
-radii="\"\"+rwcTest.effect($wl).rwcArgs[1]"
+radii="\"\"+rwcTest.effect($wl).rwcArgs[1].radii"
 printf 'window.csd { border-radius: 0px; }\n' > $ROOT/config/gtk-4.0/gtk.css
 chk "a live gtk.css radius of 0 keeps the effect, with square corners" "true|0,0,0,0" \
   "$(wait_for 'true|0,0,0,0' "$(rounded "$wl")+'|'+$radii")"
@@ -340,6 +340,9 @@ ev "GLib.setenv('G_MESSAGES_DEBUG', 'all', true); 0" >/dev/null
 css 11 > $CSS/gtk.css; follows "an edit while the Shell logs debug messages" 11
 ev "GLib.unsetenv('G_MESSAGES_DEBUG'); 0" >/dev/null
 printf 'window.csd:focus-within { border-radius: 12px; }\n' > $CSS/gtk.css; follows "a radius for a window with the focus in it" 12
+printf 'window.csd { border-radius: 13px; } window.csd:backdrop { border-radius: 4px; }\n' > $CSS/gtk.css
+chk "gtk.css: a radius of its own for a window without the focus" "13,4" \
+  "$(wait_for 13,4 "[$wl,$x11].map(a=>rwcTest.effect(a).rwcArgs[1].radii[0]).join()")"
 rm -r $CSS/gtk.css $CSS/colors $DOTS; wait_for 15,15,15,15 "$radii" >/dev/null
 
 # The extension's own copy of libadwaita's style, which custom styles start from. libadwaita changed it in 1.8.
@@ -364,8 +367,8 @@ chk "stopping ends the process that computes the style" "2|0" "$STARTED|$(slow)"
 rm -f $ROOT/slow.js
 
 # libadwaita's values as the effect is given them, following the system settings.
-outline="const [, r, l]=rwcTest.effect($wl).rwcArgs;
-  \`\${r[0]}|\${l.outlineWidth}|\${l.outlineOffset}|\${l.outlineColor.map(v=>v.toFixed(2))}\`"
+outline="const [, l]=rwcTest.effect($wl).rwcArgs;
+  \`\${l.radii[0]}|\${l.outlineWidth}|\${l.outlineOffset}|\${l.outlineColor.map(v=>v.toFixed(2))}\`"
 chk "libadwaita: radius, outline and offset" "15|1|-1|1.00,1.00,1.00,0.07" \
   "$(wait_for '15|1|-1|1.00,1.00,1.00,0.07' "$outline")"
 gset set org.gnome.desktop.a11y.interface high-contrast true
@@ -416,7 +419,7 @@ chk "a dashed outline is drawn solid" "15|3|-1|1.00,0.00,0.00,1.00" \
 
 printf 'window { box-shadow: 0 3px 9px 1px rgba(0,0,0,.5), 0 0 0 1px rgba(0,0,0,.75); }\n' \
   > $ROOT/config/gtk-4.0/gtk.css
-layers="rwcTest.effect($wl).rwcArgs[2].slots.filter(s => s.color[3] > 0).map(s => s.shape.join(' ')).join('|')"
+layers="rwcTest.effect($wl).rwcArgs[1].slots.filter(s => s.color[3] > 0).map(s => s.shape.join(' ')).join('|')"
 chk "each shadow layer keeps its own offset, in GTK's order" "0 3 1 4.5|0 0 1 0" \
   "$(wait_for '0 3 1 4.5|0 0 1 0' "$layers")"
 # A wider shadow grows the window's framebuffer, which must be drawn again, not reused from before.
@@ -434,7 +437,7 @@ else
   gset set org.gnome.desktop.interface gtk-theme $theme
   printf 'window { outline-width: 3px; }\n' > $ROOT/config/gtk-4.0/gtk.css
   chk "the GTK theme is ignored" "15|3" \
-    "$(wait_for '15|3' "const a=rwcTest.effect($wl).rwcArgs; a[1][0]+'|'+a[2].outlineWidth")"
+    "$(wait_for '15|3' "const a=rwcTest.effect($wl).rwcArgs; a[1].radii[0]+'|'+a[1].outlineWidth")"
   gset reset org.gnome.desktop.interface gtk-theme
 fi
 rm -f $ROOT/config/gtk-4.0/gtk.css
@@ -456,8 +459,8 @@ chk "settings: and turned off, leaves it alone again" "true,true,false" "$(wait_
 # Tiled and maximized windows take libadwaita's look for them: square, no outline, and only a 1 px line around a tiled
 # window; maximized, nothing, so no effect at all.
 look="(() => { const a = rwcTest.effect($wl).rwcArgs;
-  return a[1][0] + '|' + a[2].outlineWidth + '|' +
-    a[2].slots.filter(s => s.color[3] > 0).map(s => s.shape.join(' ')).join(); })()"
+  return a[1].radii[0] + '|' + a[1].outlineWidth + '|' +
+    a[1].slots.filter(s => s.color[3] > 0).map(s => s.shape.join(' ')).join(); })()"
 ev "rwcTest.tile($wl.metaWindow); 0" >/dev/null
 chk "a tiled window is square, with libadwaita's line for its outline and shadow" "true|0|0|0 0 1 0" \
   "$(wait_for 'true|0|0|0 0 1 0' "$(rounded "$wl")+'|'+$look")"
@@ -472,7 +475,7 @@ chk "settings: a maximized window keeps its corners and outline, without a shado
 # Outside, its outline would be off the screen, or on the next monitor.
 eset custom-style true; eset outline-width 3; eset outline-position "'outside'"
 chk "settings: a maximized window's outline goes inside it" "3|-3" \
-  "$(wait_for '3|-3' "const l=rwcTest.effect($wl).rwcArgs[2]; l.outlineWidth+'|'+l.outlineOffset")"
+  "$(wait_for '3|-3' "const l=rwcTest.effect($wl).rwcArgs[1]; l.outlineWidth+'|'+l.outlineOffset")"
 eset custom-style false; eset outline-width 1; eset outline-position "'inside'"
 ev "rwcTest.tile($wl.metaWindow); rwcTest.unmaximize($wl.metaWindow); rwcTest.tile($wl.metaWindow); 0" >/dev/null
 chk "settings: a tiled window keeps its corners and outline, with libadwaita's line" "true|15|1|0 0 1 0" \
@@ -661,7 +664,7 @@ chk "settings: but follow their own app onto it" "true,false,false" "$(wait_for 
 eset blocklist "[]"
 eset app-styles "{'$X11_APP': {'custom-style': <true>, 'corner-radius': <21>}}"
 chk "settings: nor take that app's style" "21,15,15" \
-  "$(wait_for 21,15,15 "[$x11,$foreign,$sub].map(a=>rwcTest.effect(a).rwcArgs[1][0]).join()")"
+  "$(wait_for 21,15,15 "[$x11,$foreign,$sub].map(a=>rwcTest.effect(a).rwcArgs[1].radii[0]).join()")"
 eset app-styles "{}"
 FOREIGN_XID=$(val "($foreign).metaWindow.get_description().split(' ')[0]")
 # Change class first, then instance: mutter 51.1 short-circuits res_name when res_class also changes.
@@ -707,14 +710,14 @@ chk "settings: and an unfocused window keeps the custom one" "9|1|-1|1.00,0.00,0
   "$(wait_for '9|1|-1|1.00,0.00,0.00,0.50' "$outline")"
 eset outline-accent false
 # libadwaita's layers would show as shadows of their own once moved or sharpened (#53).
-shadows="rwcTest.effect($wl).rwcArgs[2].shadow.map(l=>[l.dy, l.blur].map(Math.round).join()).join('|')"
+shadows="rwcTest.effect($wl).rwcArgs[1].shadow.map(l=>[l.dy, l.blur].map(Math.round).join()).join('|')"
 chk "settings: the custom style starts with libadwaita's shadow" "0,10|0,0" "$(wait_for '0,10|0,0' "$shadows")"
 eset shadow-distance 20
 chk "settings: and draws a single one once its distance changes" "20,10" "$(wait_for 20,10 "$shadows")"
 eset shadow-distance 0
 chk "settings: until it is set back" "0,10|0,0" "$(wait_for '0,10|0,0' "$shadows")"
 # With the custom style gtk.css is not read, and an edit made meanwhile counts once it is off again.
-radius="''+rwcTest.effect($wl).rwcArgs[1][0]"
+radius="''+rwcTest.effect($wl).rwcArgs[1].radii[0]"
 printf 'window.csd { border-radius: 7px; }\n' > $ROOT/config/gtk-4.0/gtk.css
 sleep 1.5
 chk "settings: the custom style stops reading gtk.css" "9|null" "$(val "$radius+'|'+rwcTest.tracker()._styles")"
@@ -728,7 +731,7 @@ wait_for 9 "$radius" >/dev/null
 eset toolkit-styles "{}"
 eset border-method "'clip'"; eset border-width 3
 chk "settings: the border method reaches the effect" "clip|3" \
-  "$(wait_for 'clip|3' "rwcTest.effect($wl).rwcArgs.slice(3, 5).join('|')")"
+  "$(wait_for 'clip|3' "rwcTest.effect($wl).rwcArgs.slice(2, 4).join('|')")"
 # So would reading the app's buffer with each picture for the border it hides.
 chk "Wayland: resizing a window whose border is hidden frees its old buffers" "freed" "$(resize_memory "$wl")"
 # Disabling the extension while the scale read after a resize is pending removes its timeout.
@@ -749,7 +752,7 @@ chk "disabling mid-resize removes the resize timeout" "removed" \
   "$(val "!rwcTimeout ? 'none started' :
     imports.gi.GLib.MainContext.default().find_source_by_id(rwcTimeout) ? 'pending' : 'removed'")"
 ev "Main.extensionManager.enableExtension('$UUID'); 0" >/dev/null
-wait_for 'clip|3' "rwcTest.rounded($wl) && rwcTest.effect($wl).rwcArgs?.slice(3, 5).join('|')" >/dev/null
+wait_for 'clip|3' "rwcTest.rounded($wl) && rwcTest.effect($wl).rwcArgs?.slice(2, 4).join('|')" >/dev/null
 # The outline covers the app's border, so drop it to measure the border alone.
 eset outline-width 0
 ev "const w = ($wl).metaWindow; w.move_resize_frame(true, 40, 40, 400, 300);
@@ -757,7 +760,7 @@ ev "const w = ($wl).metaWindow; w.move_resize_frame(true, 40, 40, 400, 300);
 wait_for ok "rwcTest.boundsError($wl) || 'ok'" >/dev/null
 border_with() {
   eset border-method "'$1'"
-  wait_for "$1" "rwcTest.effect($wl).rwcArgs[3]" >/dev/null
+  wait_for "$1" "rwcTest.effect($wl).rwcArgs[2]" >/dev/null
   sleep 0.5
   measure "rwcTest.borderShowing($wl)"
 }
@@ -778,7 +781,7 @@ fi
 
 eset toolkit-styles "{'gtk3': {'custom-style': <true>, 'corner-radius': <4>}}"
 eset app-styles "{'$X11_APP': {'custom-style': <true>, 'corner-radius': <21>}, '$ADW_APP': {}}"
-entries="[$wl,$x11,$adw].map(a=>rwcTest.rounded(a) && rwcTest.effect(a).rwcArgs[1][0]).join()"
+entries="[$wl,$x11,$adw].map(a=>rwcTest.rounded(a) && rwcTest.effect(a).rwcArgs[1].radii[0]).join()"
 # The X11 app's own style comes before its toolkit's, and an entry doesn't round the libadwaita app; its switch does.
 chk "settings: app and toolkit styles come before the general one" "4,21,false" "$(wait_for 4,21,false "$entries")"
 eset round-libadwaita-apps true
@@ -798,7 +801,7 @@ eset toolkit-styles \
   "{'gtk3': {'custom-style': <true>, 'corner-radius': <'4'>, 'outline-width': <99>, 'outline-position': <'nowhere'>}}"
 chk "settings: an app or toolkit style's invalid values keep their defaults" "15|1|-1" \
   "$(wait_for '15|1|-1' "const a = rwcTest.effect($wl).rwcArgs;
-    a[1][0] + '|' + a[2].outlineWidth + '|' + a[2].outlineOffset")"
+    a[1].radii[0] + '|' + a[1].outlineWidth + '|' + a[1].outlineOffset")"
 eset toolkit-styles "{'gtk3': {'custom-style': <true>, 'corner-radius': <4>}}"
 # Marks the effects, so the next check sees only those made after enabling again.
 ev "[$wl,$x11,$adw].forEach(a => { rwcTest.effect(a).rwcStale = true; }); 0" >/dev/null
@@ -806,12 +809,12 @@ disable_ext
 ev "Main.extensionManager.enableExtension('$UUID'); 0" >/dev/null
 chk "settings: they apply again after disable and enable" "4,21,9" \
   "$(wait_for 4,21,9 "[$wl,$x11,$adw].map(a=>rwcTest.rounded(a) && !rwcTest.effect(a).rwcStale &&
-    rwcTest.effect(a).rwcArgs[1][0]).join()")"
+    rwcTest.effect(a).rwcArgs[1].radii[0]).join()")"
 
 gset --schemadir $EXT/schemas reset-recursively $SCHEMA
 chk "settings: resetting them all restores libadwaita's style" "15,15,false" \
-  "$(wait_for 15,15,false "[$wl,$x11,$adw].map(a=>rwcTest.rounded(a) && rwcTest.effect(a).rwcArgs[1][0]).join()")"
-borders="[$wl,$x11].map(a=>rwcTest.effect(a).rwcArgs[3]).join()"
+  "$(wait_for 15,15,false "[$wl,$x11,$adw].map(a=>rwcTest.rounded(a) && rwcTest.effect(a).rwcArgs[1].radii[0]).join()")"
+borders="[$wl,$x11].map(a=>rwcTest.effect(a).rwcArgs[2]).join()"
 chk "settings: GTK 3 apps start with their border left alone" "off,off" "$(wait_for off,off "$borders")"
 eset app-styles "{'$WL_APP': {}}"
 chk "settings: an app's style inherits how its toolkit hides the border" "off,off" "$(wait_for off,off "$borders")"
@@ -820,7 +823,7 @@ chk "settings: until it sets its own" "clip,off" "$(wait_for clip,off "$borders"
 eset app-styles "{}"
 eset toolkit-styles "{}"
 # Maximized with a hidden border, the disabled effect must not read the app's buffer on every frame.
-wait_for extend "rwcTest.effect($wl).rwcArgs[3]" >/dev/null
+wait_for extend "rwcTest.effect($wl).rwcArgs[2]" >/dev/null
 ev "rwcTest.maximize(($wl).metaWindow); 0" >/dev/null
 wait_for false "$(rounded "$wl")" >/dev/null
 chk "a maximized window with a hidden border does not read its buffer on damage" "0" \

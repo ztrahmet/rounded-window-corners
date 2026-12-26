@@ -25,9 +25,9 @@ test('the schema defaults give libadwaita\'s light style', () => {
 
 test('the radius is every corner\'s, and the outline sits inside the edge in both looks', () => {
     const {normal, tiled, maximized} = styleWith({'corner-radius': 7, 'outline-width': 3});
-    assert.deepEqual([normal.radii, tiled.radii, maximized.radii], [[7, 7, 7, 7], [0, 0, 0, 0], [0, 0, 0, 0]],
-        'square when tiled or maximized');
     const {focused, backdrop} = normal;
+    assert.deepEqual([focused, backdrop, tiled.focused, maximized.focused].map(look => look.radii),
+        [[7, 7, 7, 7], [7, 7, 7, 7], [0, 0, 0, 0], [0, 0, 0, 0]], 'square when tiled or maximized');
     assert.deepEqual([focused.outlineWidth, focused.outlineOffset, backdrop.outlineWidth, backdrop.outlineOffset],
         [3, -3, 3, -3]);
 });
