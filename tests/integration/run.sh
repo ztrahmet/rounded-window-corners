@@ -673,6 +673,13 @@ ev "$x11.metaWindow.activate(global.get_current_time()); 0" >/dev/null
 chk "settings: and an unfocused window keeps the custom one" "9|1|-1|1.00,0.00,0.00,0.50" \
   "$(wait_for '9|1|-1|1.00,0.00,0.00,0.50' "$outline")"
 eset outline-accent false
+# libadwaita's layers would show as shadows of their own once moved or sharpened (#53).
+shadows="rwcTest.effect($wl).rwcArgs[2].shadow.map(l=>[l.dy, l.blur].map(Math.round).join()).join('|')"
+chk "settings: the custom style starts with libadwaita's shadow" "0,10|0,0" "$(wait_for '0,10|0,0' "$shadows")"
+eset shadow-distance 20
+chk "settings: and draws a single one once its distance changes" "20,10" "$(wait_for 20,10 "$shadows")"
+eset shadow-distance 0
+chk "settings: until it is set back" "0,10|0,0" "$(wait_for '0,10|0,0' "$shadows")"
 # With the custom style gtk.css is not read, and an edit made meanwhile counts once it is off again.
 radius="''+rwcTest.effect($wl).rwcArgs[1][0]"
 printf 'window.csd { border-radius: 7px; }\n' > $ROOT/config/gtk-4.0/gtk.css

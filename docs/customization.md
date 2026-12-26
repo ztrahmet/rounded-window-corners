@@ -117,8 +117,9 @@ way.
 ### Custom styles
 
 A custom style sets the **corner radius**, the **outline**'s width, color, opacity and
-position, and the **shadow**: libadwaita's shadow, moved by the light angle and distance,
-with your blur, color and opacity. It looks the same in light, dark and high contrast.
+position, and the **shadow**. The shadow is libadwaita's, in your color, until you change its
+distance, blur or opacity. Then it's a single one with your values, moved away from the light
+angle. It looks the same in light, dark and high contrast.
 With **Accent When Focused**, the focused window gets a 2 px outline in your accent color
 instead, centered on its edge. Maximized and tiled windows keep libadwaita's look for
 those states, with the shadow's color for the line around a tiled window, unless **Round

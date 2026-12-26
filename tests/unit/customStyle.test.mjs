@@ -63,19 +63,26 @@ test('the accent outline is the focused window\'s only, whatever the custom one'
 });
 
 test('the shadow moves away from where the light comes from', () => {
-    const offset = angle =>
-        round(styleWith({'shadow-angle': angle, 'shadow-distance': 10}).normal.focused.shadow.map(l => [l.dx, l.dy]));
-    assert.deepEqual(offset(90), [[0, 10], [0, 10], [0, 10]], 'light from above');
-    assert.deepEqual(offset(0), [[-10, 0], [-10, 0], [-10, 0]], 'light from the right');
-    assert.deepEqual(offset(180), [[10, 0], [10, 0], [10, 0]], 'light from the left');
+    const offset = (angle, look = 'focused') =>
+        round(styleWith({'shadow-angle': angle, 'shadow-distance': 10}).normal[look].shadow.map(l => [l.dx, l.dy]));
+    assert.deepEqual(offset(90), [[0, 10]], 'light from above');
+    assert.deepEqual(offset(0), [[-10, 0]], 'light from the right');
+    assert.deepEqual(offset(180), [[10, 0]], 'light from the left');
+    assert.deepEqual(offset(90, 'backdrop'), [[0, 10]], 'as far when unfocused');
 });
 
-test('blur and opacity scale libadwaita\'s layers in proportion', () => {
-    const s = styleWith({'shadow-blur': 28, 'shadow-opacity': 0.3}).normal;
-    assert.deepEqual(round(s.focused.shadow.map(l => [l.blur, l.color[3]])), [[28, 0.3], [10, 0.2], [0, 0.1]]);
-    assert.deepEqual(round(s.backdrop.shadow.map(l => [l.blur, l.color[3]])), [[20, 0.16], [0, 0.1]]);
+test('a changed distance, blur or opacity gives a single shadow, whose spread follows the blur', () => {
+    const layers = (values, look = 'focused') =>
+        round(styleWith(values).normal[look].shadow.map(l => [l.blur, l.spread, l.color[3]]));
+    assert.deepEqual(layers({'shadow-distance': 1}), [[14, 5, 0.15]]);
+    assert.deepEqual(layers({'shadow-blur': 28}), [[28, 10, 0.15]]);
+    assert.deepEqual(layers({'shadow-blur': 0}), [[0, 0, 0.15]]);
+    assert.deepEqual(layers({'shadow-opacity': 0.3}), [[14, 5, 0.3]]);
+    assert.deepEqual(layers({'shadow-opacity': 0.3}, 'backdrop'), [[10, 5, 0.16]]);
+    const others = {'corner-radius': 7, 'outline-width': 3, 'shadow-angle': 0, 'shadow-color': '#ff0000'};
+    assert.equal(layers(others).length, 3, 'the rest keeps libadwaita\'s layers');
     const none = styleWith({'shadow-opacity': 0}).normal;
-    assert.deepEqual([none.focused.shadow, none.backdrop.shadow], [[], []], 'transparent layers are left out');
+    assert.deepEqual([none.focused.shadow, none.backdrop.shadow], [[], []], 'a transparent one is left out');
 });
 
 test('colors: as drawn, and libadwaita\'s when they cannot be read', () => {
