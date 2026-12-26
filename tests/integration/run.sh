@@ -104,6 +104,7 @@ disable_ext() {
 }
 
 echo "$(gnome-shell --version)"
+GNOME=$(gnome-shell --version | grep -oE '[0-9]+' | head -1)
 ev "$(cat "$HERE/helpers.js"); 0" >/dev/null
 if [ "$(val 'typeof rwcTest')" != "object" ]; then
   echo "FATAL: helpers.js did not load"; exit 1
@@ -299,42 +300,68 @@ printf 'window.csd { border-radius: 20px 20px 0 0; }\n' > $ROOT/config/gtk-4.0/g
 chk "each corner keeps its own radius" "20,20,0,0" "$(wait_for 20,20,0,0 "$radii")"
 rm -f $ROOT/config/gtk-4.0/gtk.css
 chk "removing it restores libadwaita's radius" "15,15,15,15" "$(wait_for 15,15,15,15 "$radii")"
-# A save reloads the style once, and touching the file doesn't.
-ev "globalThis.rwcReloads = 0; const r = rwcTest.tracker()._styles; const reload = r._reload.bind(r);
-    r._reload = () => { rwcReloads++; return reload(); }; 0" >/dev/null
+# A save has the style computed once, and touching the file doesn't.
+ev "globalThis.rwcRuns = 0; const r = rwcTest.tracker()._styles; const refresh = r._refresh.bind(r);
+    r._refresh = () => { rwcRuns++; return refresh(); }; 0" >/dev/null
 printf 'window.csd { border-radius: 8px; }\n' > $ROOT/config/gtk-4.0/gtk.css
 wait_for 8,8,8,8 "$radii" >/dev/null
 touch $ROOT/config/gtk-4.0/gtk.css
 sleep 1
-chk "a gtk.css save reloads the style once, touching it doesn't" "1" "$(val "''+rwcReloads")"
-# No window may show libadwaita's look before gtk.css is read.
+chk "a gtk.css save has the style computed once, touching it doesn't" "1" "$(val "''+rwcRuns")"
+# No window may show libadwaita's look before GTK has computed the one with gtk.css.
 disable_ext
 ev "rwcTest.radii = []; Main.extensionManager.enableExtension('$UUID'); 0" >/dev/null
 chk "enabling draws windows with gtk.css from the start" "8" "$(wait_for 8 "[...new Set(rwcTest.radii)].join()")"
 rm -f $ROOT/config/gtk-4.0/gtk.css
 wait_for 15,15,15,15 "$radii" >/dev/null
-# Cancelling the style resolver kills an in-flight probe subprocess rather than leaving it behind.
-printf 'import GLib from "gi://GLib"; new GLib.MainLoop(null, false).run();\n' > $ROOT/slow-probe.js
-ev "const SR = rwcTest.tracker()._styles.constructor;
-    globalThis.rwcSlow = Object.create(SR.prototype);
-    rwcSlow._probeScript = '$ROOT/slow-probe.js';
-    rwcSlow._cancellable = new imports.gi.Gio.Cancellable();
-    rwcSlow._readLibadwaita(); 0" >/dev/null
-PROBE_PID=
-for _ in $(seq 25); do
-  for d in /proc/[0-9]*; do
-    [ -r "$d/cmdline" ] && tr '\0' ' ' < "$d/cmdline" 2>/dev/null | grep -q "$ROOT/slow-probe.js" &&
-      { PROBE_PID="${d#/proc/}"; break 2; }
-  done
-  sleep 0.1
-done
-ev "rwcSlow._cancellable.cancel(); delete globalThis.rwcSlow; 0" >/dev/null
-chk "cancelling the style resolver terminates its probe subprocess" "false" \
-  "$([ -n "$PROBE_PID" ] &&
-    wait_for false "''+imports.gi.GLib.file_test('/proc/$PROBE_PID', imports.gi.GLib.FileTest.EXISTS)" ||
-    echo 'not started')"
-[ -n "$PROBE_PID" ] && kill -9 "$PROBE_PID" 2>/dev/null || true
-rm -f $ROOT/slow-probe.js
+# gtk.css and what it imports are followed through links, and from before they exist.
+DOTS=$ROOT/dots; mkdir -p $DOTS/a $DOTS/b; CSS=$ROOT/config/gtk-4.0
+css() { printf 'window.csd { border-radius: %spx; }\n' "$1"; }
+follows() { chk "gtk.css: $1" "$2,$2,$2,$2" "$(wait_for "$2,$2,$2,$2" "$radii")"; }
+css 1 > $DOTS/a/gtk.css; ln -s $DOTS/a/gtk.css $CSS/gtk.css; follows "a link to a file" 1
+css 2 > $DOTS/a/gtk.css; follows "an edit of the file behind a link" 2
+css 3 > $DOTS/a/new; mv $DOTS/a/new $DOTS/a/gtk.css; follows "the file behind a link replaced" 3
+css 4 > $DOTS/b/gtk.css; ln -sfn $DOTS/b/gtk.css $CSS/gtk.css; follows "the link moved to another file" 4
+rm -r $CSS; ln -s $DOTS/a $CSS; follows "a link to a folder" 3
+css 5 > $DOTS/a/gtk.css; follows "an edit in a folder behind a link" 5
+ln -sfn $DOTS/b $CSS; follows "the link moved to another folder" 4
+rm $CSS; follows "the folder gone" 15
+mkdir $CSS; sleep 1; css 6 > $CSS/gtk.css; follows "a folder and file made later" 6
+printf '@import "colors/x.css";\n' > $CSS/gtk.css; follows "a missing import" 15
+mkdir $CSS/colors; sleep 1; css 7 > $CSS/colors/x.css; follows "an import made later" 7
+css 8 > $CSS/colors/x.css; follows "an edit of an import" 8
+# The edit comes after GTK has read the import for the first time, and before the extension watches it.
+ev "const r = rwcTest.tracker()._styles, use = r._use.bind(r);
+    r._use = json => { r._use = use; GLib.file_set_contents('$CSS/colors/y.css', 'window.csd { border-radius: 10px; }');
+      return use(json); }; 0" >/dev/null
+css 9 > $CSS/colors/y.css; printf '@import "colors/y.css";\n' > $CSS/gtk.css
+follows "an import edited while GTK computes the style" 10
+ev "GLib.setenv('G_MESSAGES_DEBUG', 'all', true); 0" >/dev/null
+css 11 > $CSS/gtk.css; follows "an edit while the Shell logs debug messages" 11
+ev "GLib.unsetenv('G_MESSAGES_DEBUG'); 0" >/dev/null
+printf 'window.csd:focus-within { border-radius: 12px; }\n' > $CSS/gtk.css; follows "a radius for a window with the focus in it" 12
+rm -r $CSS/gtk.css $CSS/colors $DOTS; wait_for 15,15,15,15 "$radii" >/dev/null
+
+# The extension's own copy of libadwaita's style, which custom styles start from. libadwaita changed it in 1.8.
+if [ "$GNOME" -gt 48 ]; then
+  printf '%s\n' "import {LIBADWAITA} from 'file://$EXT/lib/customStyle.js';" \
+    'print(JSON.stringify(JSON.parse(ARGV[0]).light) === JSON.stringify(LIBADWAITA));' > $ROOT/compare.js
+  chk "the built-in copy is still libadwaita's style" "true" \
+    "$(gjs -m $ROOT/compare.js "$(WAYLAND_DISPLAY=rwc-ci gjs -m $EXT/tools/window-style.js 0 blue 2>/dev/null)")"
+fi
+
+# Stopping ends a run and its GTK process, however busy.
+printf 'import GLib from "gi://GLib"; new GLib.MainLoop(null, false).run();\n' > $ROOT/slow.js
+ev "globalThis.rwcSlow = Object.create(rwcTest.tracker()._styles.constructor.prototype);
+    rwcSlow._script = '$ROOT/slow.js'; rwcSlow._process = null;
+    rwcSlow._system = imports.gi.St.Settings.get(); rwcSlow._refresh(); 0" >/dev/null
+slow() { pgrep -fc "gjs -m $ROOT/slow.js"; }
+for _ in $(seq 25); do [ "$(slow)" = 2 ] && break; sleep 0.1; done
+STARTED=$(slow)
+ev "rwcSlow._stop(); delete globalThis.rwcSlow; 0" >/dev/null
+for _ in $(seq 25); do [ "$(slow)" = 0 ] && break; sleep 0.1; done
+chk "stopping ends the process that computes the style" "2|0" "$STARTED|$(slow)"
+rm -f $ROOT/slow.js
 
 # libadwaita's values as the effect is given them, following the system settings.
 outline="const [, r, l]=rwcTest.effect($wl).rwcArgs;
@@ -368,18 +395,24 @@ printf 'window { outline-color: var(--accent-bg-color); }\n' > $ROOT/config/gtk-
 gset set org.gnome.desktop.interface accent-color teal
 chk "the system accent color reaches the effect" "15|1|-1|0.13,0.56,0.64,1.00" \
   "$(wait_for '15|1|-1|0.13,0.56,0.64,1.00' "$outline")"
-# libadwaita computes --accent-color with oklab(); GTK names the desktop's accent accent_color.
+# libadwaita computes --accent-color with oklab().
 printf 'window { outline-color: var(--accent-color); }\n' > $ROOT/config/gtk-4.0/gtk.css
 chk "libadwaita's computed accent color reaches the effect" "15|1|-1|0.00,0.44,0.52,1.00" \
   "$(wait_for '15|1|-1|0.00,0.44,0.52,1.00' "$outline")"
 printf 'window { outline-color: @accent_color; }\n' > $ROOT/config/gtk-4.0/gtk.css
-chk "the desktop's accent_color reaches the effect" "15|1|-1|0.13,0.56,0.64,1.00" \
-  "$(wait_for '15|1|-1|0.13,0.56,0.64,1.00' "$outline")"
+# GTK 4.24, in GNOME 51, names the desktop's accent accent_color. Before, it is libadwaita's --accent-color.
+ACCENT=0.13,0.56,0.64
+[ "$GNOME" -lt 51 ] && ACCENT=0.00,0.44,0.52
+chk "accent_color reaches the effect" "15|1|-1|$ACCENT,1.00" "$(wait_for "15|1|-1|$ACCENT,1.00" "$outline")"
 gset reset org.gnome.desktop.interface accent-color
-# libadwaita's palette is only in its own stylesheet, whose files differ between its versions.
+# A color only libadwaita itself defines.
 printf 'window { outline-color: var(--brown-3); }\n' > $ROOT/config/gtk-4.0/gtk.css
 chk "libadwaita's palette reaches the effect" "15|1|-1|0.60,0.42,0.27,1.00" \
   "$(wait_for '15|1|-1|0.60,0.42,0.27,1.00' "$outline")"
+
+printf 'window { outline: 3px dashed red; }\n' > $ROOT/config/gtk-4.0/gtk.css
+chk "a dashed outline is drawn solid" "15|3|-1|1.00,0.00,0.00,1.00" \
+  "$(wait_for '15|3|-1|1.00,0.00,0.00,1.00' "$outline")"
 
 printf 'window { box-shadow: 0 3px 9px 1px rgba(0,0,0,.5), 0 0 0 1px rgba(0,0,0,.75); }\n' \
   > $ROOT/config/gtk-4.0/gtk.css
@@ -685,10 +718,8 @@ radius="''+rwcTest.effect($wl).rwcArgs[1][0]"
 printf 'window.csd { border-radius: 7px; }\n' > $ROOT/config/gtk-4.0/gtk.css
 sleep 1.5
 chk "settings: the custom style stops reading gtk.css" "9|null" "$(val "$radius+'|'+rwcTest.tracker()._styles")"
-ev "rwcTest.radii = []; 0" >/dev/null
 eset custom-style false
 chk "settings: and turned off, gtk.css counts again" "7" "$(wait_for 7 "$radius")"
-chk "settings: the custom style stays until gtk.css is read" "7" "$(val "[...new Set(rwcTest.radii)].join()")"
 rm -f $ROOT/config/gtk-4.0/gtk.css
 eset custom-style true
 wait_for 9 "$radius" >/dev/null

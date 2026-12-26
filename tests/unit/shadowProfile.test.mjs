@@ -1,9 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {FALLBACK_CSS, parseStylesheet, readWindowStyle} from './cssParse.js';
+import {LIBADWAITA} from './customStyle.js';
 import {SHADOW_SLOTS, compileShadow, compileStyle, shadowExtent} from './shadowProfile.js';
-
-const read = (sheets, env) => readWindowStyle(sheets.map(parseStylesheet), env);
 
 const adwaita = [
     {dx: 0, dy: 0, blur: 14, spread: 5, color: [0, 0, 0, 0.15]},
@@ -57,7 +55,7 @@ test('more layers than slots leaves out the faintest and keeps the order', () =>
 });
 
 test('a compiled style has each look\'s slots, and room for both looks of each state', () => {
-    const style = read([FALLBACK_CSS], {dark: false, highContrast: false, rtl: false, colorName: () => null});
+    const style = LIBADWAITA;
     const {normal, tiled, maximized} = compileStyle(style);
     assert.deepEqual([normal.reach, tiled.reach, maximized.reach], [27, 2, 1],
         'the shadow, the tiled line, nothing; and a pixel');
@@ -80,10 +78,12 @@ test('a compiled style has each look\'s slots, and room for both looks of each s
 });
 
 test('kept rounded, tiled and maximized have the normal corners and outline, inside, and their own shadow', () => {
-    const style = read([FALLBACK_CSS, `window.csd { outline: 3px solid #f00; outline-offset: 0; }
-        window.csd:backdrop { outline-offset: -5px; }`],
-    {dark: false, highContrast: false, rtl: false, colorName: () => null});
-    const {normal, tiled, maximized, rounded} = compileStyle(style);
+    const outlined = (look, outlineOffset) => ({...look, outlineWidth: 3, outlineOffset, outlineColor: [1, 0, 0, 1]});
+    const {radii, focused, backdrop} = LIBADWAITA.normal;
+    const {normal, tiled, maximized, rounded} = compileStyle({
+        ...LIBADWAITA,
+        normal: {radii, focused: outlined(focused, 0), backdrop: outlined(backdrop, -5)},
+    });
     assert.equal(rounded.normal, normal, 'the same look, so switching redraws no normal window');
     for (const [state, own] of [[rounded.tiled, tiled], [rounded.maximized, maximized]]) {
         assert.deepEqual(state.radii, [15, 15, 15, 15]);
