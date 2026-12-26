@@ -91,7 +91,7 @@
     <key name="outline-color" type="s">
       <default>'rgb(255,255,255)'</default>
       <summary>Color of the outline</summary>
-      <description>A CSS color such as rgb(255,255,255) or #ffffff. Color names are not read.</description>
+      <description>A CSS color such as rgb(255,255,255) or #ffffff.</description>
     </key>
     <key name="outline-opacity" type="d">
       <range min="0" max="1"/>
@@ -125,7 +125,7 @@
     <key name="shadow-color" type="s">
       <default>'rgb(0,0,0)'</default>
       <summary>Color of the shadow</summary>
-      <description>A CSS color such as rgb(0,0,0) or #000000. Color names are not read.</description>
+      <description>A CSS color such as rgb(0,0,0) or #000000.</description>
     </key>
     <key name="shadow-opacity" type="d">
       <range min="0" max="1"/>
@@ -173,6 +173,11 @@
         As in app-styles, by the toolkits in blocklist-toolkits.
         Those listed by default draw little or no border of their own, so they leave it alone.
       </description>
+    </key>
+    <key name="native-style" type="s">
+      <default>''</default>
+      <summary>The last style GTK computed for libadwaita’s windows, not a setting</summary>
+      <description>Kept by the extension, so windows have it at once after login and unlock.</description>
     </key>
   </schema>
 </schemalist>

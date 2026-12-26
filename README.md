@@ -21,8 +21,8 @@ LibreOffice (GTK 3) and Chromium are rounded by this extension to match it.
 
 ## How it behaves
 
-- **Looks like libadwaita.** The radius, outline and shadow come from libadwaita's own
-  stylesheet, so light, dark and high contrast follow on their own.
+- **Looks like libadwaita.** GTK itself works out the radius, outline and shadow of a
+  libadwaita window, so light, dark and high contrast follow on their own.
 - **Follows your gtk.css.** Change the window radius or outline in
   `~/.config/gtk-4.0/gtk.css` and every window follows, live. Your GTK theme is ignored,
   as libadwaita ignores it.
@@ -69,6 +69,4 @@ GPL-3.0-or-later.
 Some parts are adapted from LGPL-2.1-or-later projects:
 
 - the shadow, from GTK's renderer (`gsk/gpu/shaders/gskgpuboxshadow.glsl`)
-- the color conversions, from GTK (`gtk/gtkcolorutils.c`, `gdk/gdkhsla.c`)
-- the color functions and `color-mix()`, from GTK (`gtk/gtkcsscolorvalue.c`, `gtk/gtkcsscolor.c`)
 - the built-in window style, from libadwaita's stylesheet

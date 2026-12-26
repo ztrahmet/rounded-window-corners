@@ -31,16 +31,17 @@ window, and mutter's own shadow is replaced.
 
 ## Where the look comes from
 
-The extension works out the window's look as GTK would for a libadwaita window:
-libadwaita's stylesheet first, then your accent color, then your
-`~/.config/gtk-4.0/gtk.css`. Light, dark and high contrast follow the system, and tiled
-and maximized windows get the rules libadwaita has for them. Mutter doesn't say which
-edge a window is tiled at, so a tiled window counts as tiled at every edge.
+GTK itself works out the look of a libadwaita window, from libadwaita's stylesheet and
+your `~/.config/gtk-4.0/gtk.css`. Light, dark, high contrast and the accent color follow the
+system, and tiled and maximized windows get the rules libadwaita has for them. Mutter
+doesn't say which edge a window is tiled at, so a tiled window counts as tiled at every
+edge.
 
-Edits to `gtk.css`, and to the files it imports, apply as soon as they are saved.
-
-GNOME Shell can't load libadwaita itself, so a small helper process reads its stylesheet.
-If that ever fails, a built-in copy of libadwaita's window rules is used instead.
+GNOME Shell can't load GTK, so a small process does this and ends, in a fraction of a
+second. It runs when the extension is turned on, and when `gtk.css`, a file it imports, the
+contrast or the accent color changes. It shows no window and doesn't use the GPU. The last
+look is kept, so windows have it at once after you log in or unlock. If GTK can't be
+started, a built-in copy of libadwaita's look is used instead.
 
 A [custom style](customization.md#which-style-a-window-gets) replaces all of this with
 values from the settings.
@@ -55,6 +56,8 @@ At a radius of 0, a window keeps its outline and shadow, as libadwaita's do.
 
 ## Limits
 
+- A dashed, dotted or double outline in `gtk.css` is drawn as a solid line. A radius in
+  percent counts from a window of 1000 × 1000 px.
 - An app that draws larger corners than the radius keeps its own corners. For GTK apps,
   give them the same radius in `gtk.css`, as the tip in [Customization](customization.md)
   shows.

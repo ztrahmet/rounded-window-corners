@@ -45,11 +45,6 @@ jobs:
             -v "$PWD:/src:ro" -v "$PWD/tests:/tests:ro" \
             rwc-test /tests/integration/entrypoint.sh
 
-      - name: libadwaita drift canary
-        run: |
-          podman run --rm -v "$PWD:/src:ro" \
-            rwc-test gjs -m /src/tests/integration/drift-canary.js
-
   packaged:
     name: the uploaded package runs
     runs-on: ubuntu-latest

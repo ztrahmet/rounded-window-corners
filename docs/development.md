@@ -8,9 +8,9 @@ settings schema are the whole install.
 | Path | What's there |
 | --- | --- |
 | `extension.js`, `prefs.js` | The entry points |
-| `lib/` | The extension itself. The CSS reading and the style math have no GNOME imports, so the unit tests run them under Node. |
+| `lib/` | The extension itself. The style math has no GNOME imports, so the unit tests run it under Node. |
 | `prefs/` | The pages of the preferences window |
-| `tools/` | The helper that reads libadwaita's stylesheet |
+| `tools/` | The helper that has GTK compute the look of libadwaita's windows |
 | `schemas/`, `po/` | The settings and the translations |
 | `tests/`, `scripts/`, `data/` | Tests, packaging and images, not shipped |
 
@@ -43,7 +43,7 @@ Start apps in it with `WAYLAND_DISPLAY=rwc-test`. For scripts, use
 
 ## Tests
 
-The unit tests cover the CSS reading, the shadow math and the custom style:
+The unit tests cover the shadow math and the custom style:
 
 ```bash
 ./tests/unit/run.sh
@@ -61,15 +61,15 @@ podman run --rm --privileged --user 0 -v "$PWD:/src:ro,z" -v "$PWD/tests:/tests:
 
 Without `--privileged`, the checks that read pixels are skipped.
 
-The drift canary checks that libadwaita's window style still matches the extension's
-built-in copy:
+CI runs the unit tests on every push. The integration tests run on every push that changes
+more than the docs and images, and weekly, to catch changes to libadwaita's window style.
+
+To see what the helper prints for your own `gtk.css`, without high contrast and with a blue
+accent:
 
 ```bash
-podman run --rm -v "$PWD:/src:ro,z" rwc-test gjs -m /src/tests/integration/drift-canary.js
+gjs -m tools/window-style.js 0 blue
 ```
-
-CI runs the unit tests on every push. The integration tests and the canary run on every
-push that changes more than the docs and images, and weekly, to catch libadwaita changes.
 
 ## Translations
 
