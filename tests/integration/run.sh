@@ -233,6 +233,11 @@ mapped="(() => { const e=rwcTest.tracker()._windows.get($wl)._effect, a=e.get_ac
     .every(size => ''+size === ''+want); })()"
 chk "an effect that bends the window bends the finished one" \
   "earlier-dimmer,bend|$ours|true" "$(wait_for "earlier-dimmer,bend|$ours|true" "$order+'|'+$mapped")"
+mkdir -p $ROOT/config/gtk-4.0
+printf 'window { box-shadow: 0 0 40px 20px red; }\n' > $ROOT/config/gtk-4.0/gtk.css
+chk "a shadow that grows meanwhile gets its room" "20|true" "$(wait_for '20|true' \
+  "rwcTest.tracker()._windows.get($wl)._effect._uniforms.get('shadowShape0')[3]+'|'+$mapped")"
+rm $ROOT/config/gtk-4.0/gtk.css
 ev "$wl.remove_effect_by_name('bend'); 0" >/dev/null
 chk "and ours are back before the window's other effects after it" \
   "$ours,earlier-dimmer||true" "$(wait_for "$ours,earlier-dimmer||true" "$order+'|'+$mapped")"
@@ -318,6 +323,16 @@ chk "X11: an unfocused window that becomes a utility window is not rounded" "fal
   "$(wait_for false "$(rounded "$x11")")"
 retype NORMAL
 chk "X11: it is rounded again once it becomes a normal window" "true" "$(wait_for true "$(rounded "$x11")")"
+# One that gets or loses mutter's title bar has a new picture, to which ours must move while an effect bends the window.
+title_bar() { DISPLAY=$XDISPLAY XAUTHORITY=$XAUTH xprop -id $XID -f _MOTIF_WM_HINTS 32c \
+        -set _MOTIF_WM_HINTS "2, 0, $1, 0, 0"; }
+ev "globalThis.rwcPicture = $x11.get_children()[0]; rwcTest.bend($x11); 0" >/dev/null
+title_bar 1
+chk "X11: a bent window that gets a new picture stays rounded" "true|true" \
+  "$(wait_for 'true|true' "const [p] = $x11.get_children(); (p !== rwcPicture)+'|'+rwcTest.rounded(p)")"
+ev "$x11.remove_effect_by_name('still'); delete globalThis.rwcPicture; 0" >/dev/null
+title_bar 0
+wait_for 'true|ok' "$(rounded "$x11")+'|'+(rwcTest.boundsError($x11) || 'ok')" >/dev/null
 
 # The shader relies on Clutter's framebuffer padding, which no API exposes, so catch it changing.
 chk "offscreen padding is still +3, and the effect has painted" "true|true" \
@@ -622,6 +637,8 @@ ev "$wl.metaWindow.activate(global.get_current_time()); const {Clutter, GLib} = 
       .create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
     globalThis.rwcMove = (x, y) => rwcPointer.notify_absolute_motion(GLib.get_monotonic_time(), x, y); 0" >/dev/null
 pick
+chk "the Shell's picker doesn't show its text for debugging" "0" \
+  "$(val "''+Main.extensionManager.lookup('$UUID').stateObj._picker._inspector.opacity")"
 # The Shell's picker has a label mid-screen, over the window, which must not be picked.
 ev "const r=$wl.metaWindow.get_frame_rect(); rwcMove(r.x + r.width / 2, r.y + r.height / 2); 0" >/dev/null
 wait_for true "''+!!Main.extensionManager.lookup('$UUID').stateObj._picker?._inspector?._target" >/dev/null
@@ -832,6 +849,10 @@ eset window-styles "{'$WL_CLASS\n': {'custom-style': <true>, 'corner-radius': <3
   '$WL_CLASS\nrwc': {'custom-style': <true>, 'corner-radius': <25>}}"
 chk "settings: a window's style comes before its app's and toolkit's, and with a title before its class's" "25,21,9" \
   "$(wait_for 25,21,9 "$entries")"
+eset window-styles "{'\nrwc': {'custom-style': <true>, 'corner-radius': <30>},
+  '$WL_CLASS\nrwc': {'custom-style': <true>, 'corner-radius': <25>}}"
+chk "settings: and one with a class and title before one with the title alone" "25,30,9" \
+  "$(wait_for 25,30,9 "$entries")"
 eset window-styles "{'\nrwc-splash': {'custom-style': <true>, 'corner-radius': <25>}}"
 wait_for 4,21,9 "$entries" >/dev/null
 retitle rwc-splash
@@ -873,6 +894,12 @@ chk "a maximized window with a hidden border does not read its buffer on damage"
      e._setAppBlur=()=>{n++; return orig();}; a.emit('damaged'); a.emit('damaged'); e._setAppBlur=orig; ''+n")"
 ev "rwcTest.unmaximize(($wl).metaWindow); 0" >/dev/null
 wait_for true "$(rounded "$wl")" >/dev/null
+# A wide border is hidden with pixels from further inside than the area the app says it drew.
+eset border-width 8
+wait_for 8 "''+rwcTest.effect($wl)._borderWidth" >/dev/null
+chk "a window with a wide hidden border is drawn whole when its app draws" "1" \
+  "$(val "const a=$wl; let n=0; a.queue_redraw=()=>{n++;}; a.emit('damaged'); delete a.queue_redraw; ''+n")"
+eset border-width 1
 
 # At fractional scales the app's border must stay hidden at every position (#10).
 monitor_scale="''+global.display.get_monitor_scale(0)"
@@ -914,6 +941,30 @@ eset sharp-windows false
 ev "rwcTest.setScale(1); 0" >/dev/null
 wait_for 1 "$monitor_scale" >/dev/null
 chk "back at 100%: smear handling is off" "0" "$(wait_for 0 "$smear")"
+
+# As in CSS, the outline around a square corner is square too, and a radius that doesn't fit the window is cut to half
+# of it, in the shadow as well.
+eset custom-style true; eset corner-radius 0; eset outline-width 8; eset outline-position "'outside'"
+eset outline-color "'rgb(255,0,0)'"; eset outline-opacity 1.0
+wait_for 0,8 "const [, l]=rwcTest.effect($wl).rwcArgs; l.radii[0]+','+l.outlineWidth" >/dev/null
+sleep 0.5
+chk "the outline around a square window has square corners" "255,0,0" \
+  "$(measure "const f=($wl).metaWindow.get_frame_rect(), pixel=rwcTest.pixels();
+     typeof pixel === 'string' ? pixel : pixel(f.x - 7, f.y + f.height + 6).join()")"
+eset outline-width 0; eset shadow-opacity 1.0
+ev "($wl).metaWindow.move_resize_frame(true, 40, 100, 400, 80); 0" >/dev/null
+for radius in 40 48; do
+  eset corner-radius $radius
+  wait_for "$radius|80|ok" "rwcTest.effect($wl).rwcArgs[1].radii[0]+'|'+
+    ($wl).metaWindow.get_frame_rect().height+'|'+(rwcTest.boundsError($wl) || 'ok')" >/dev/null
+  sleep 0.5
+  measure "rwcTest.keep('radius-$radius', [20, 90, 60, 190])" >/dev/null
+done
+chk "a radius of more than half a window draws the shadow of half of it" "same" \
+  "$(val "const d = rwcTest.difference('radius-48', 'radius-40'); d < 0.5 ? 'same' : 'differs by ' + d")"
+for key in custom-style corner-radius outline-{width,position,color,opacity} shadow-opacity; do
+  gset --schemadir $EXT/schemas reset $SCHEMA $key
+done
 
 # By default, GNOME 48 and 49 lay out monitors in screen pixels, and two of them make a style pixel at 200%. Windows
 # must look as they do in the other layout.
