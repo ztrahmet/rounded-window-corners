@@ -237,6 +237,36 @@ ev "$wl.remove_effect_by_name('bend'); 0" >/dev/null
 chk "and ours are back before the window's other effects after it" \
   "$ours,earlier-dimmer||true" "$(wait_for "$ours,earlier-dimmer||true" "$order+'|'+$mapped")"
 ev "$wl.remove_effect_by_name('earlier-dimmer'); 0" >/dev/null
+# A shader that opens or closes a window, added in place of the Shell's own animation like Burn My Windows does, must
+# draw the finished window too.
+ev "const {Clutter, Cogl, GObject, Shell} = imports.gi;
+    const Opener = GObject.registerClass(Shell.GLSLEffect
+      ? class Opener extends Shell.GLSLEffect { vfunc_build_pipeline() {} }
+      : class Opener extends Clutter.ShaderEffect {
+        vfunc_get_static_snippet() { return Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, '', ''); }
+      });
+    rwcTest.shouldAnimate = Main.wm._shouldAnimateActor;
+    Main.wm._shouldAnimateActor = actor => {
+      actor.ease = () => {
+        delete actor.ease;
+        rwcTest.animated = actor;
+        actor.add_effect_with_name('opener', new Opener());
+      };
+      return true;
+    }; 0" >/dev/null
+WAYLAND_DISPLAY=rwc-ci GDK_BACKEND=wayland gjs $CLIENT >/dev/null 2>&1 &
+ANIMATED=$!
+animated="(a => a ? [a, ...a.get_children()].map(a => a.get_effects().map(e=>e.get_name()).join()).join('|') : '')(
+  rwcTest.animated)"
+chk "a shader that opens a window draws the finished one" "opener|$ours" "$(wait_for "opener|$ours" "$animated")"
+ev "rwcTest.animated.remove_effect_by_name('opener');
+    Main.wm._mapWindowDone(global.window_manager, rwcTest.animated); 0" >/dev/null
+chk "and ours are back on the window once it's open" "$ours|" "$(wait_for "$ours|" "$animated")"
+ev "rwcTest.animated.metaWindow.delete(global.get_current_time()); 0" >/dev/null
+chk "a shader that closes a window draws the finished one" "opener|$ours" "$(wait_for "opener|$ours" "$animated")"
+ev "Main.wm._shouldAnimateActor = rwcTest.shouldAnimate;
+    Main.wm._destroyWindowDone(global.window_manager, rwcTest.animated); delete rwcTest.animated; 0" >/dev/null
+kill $ANIMATED
 
 for size in "700 500" "900 650" "800 600"; do
   ev "$x11.metaWindow.move_resize_frame(true, 100, 100, ${size% *}, ${size#* }); 0" >/dev/null; sleep 0.3
