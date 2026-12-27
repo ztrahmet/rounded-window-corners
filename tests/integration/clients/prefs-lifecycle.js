@@ -1,5 +1,5 @@
-// Opens the preferences, visits every page and a subpage, changes a style in it and removes it from the list. Reports
-// active settings handlers at each step, and what was stored.
+// Uses the preferences, and prints a line for each: a style changed and removed, with the settings handlers left after
+// closing a subpage and the window; the focus and scroll position once an entry is removed.
 import Adw from 'gi://Adw?version=1';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -67,76 +67,88 @@ function find(widget, matches) {
     return null;
 }
 const findRow = page => find(page, widget => widget instanceof Adw.ActionRow && widget.activatable);
+const isRemove = widget => widget instanceof Gtk.Button && widget.tooltip_text === 'Remove';
 const styles = () => settings.get_value('toolkit-styles').recursiveUnpack();
+// Resolves once the condition holds.
+const until = condition => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, 50, () => {
+    if (!condition())
+        return GLib.SOURCE_CONTINUE;
+    resolve();
+    return GLib.SOURCE_REMOVE;
+}));
+
+// Resolves once a scroll position has kept still for half a second.
+function untilStill(position) {
+    let last = NaN;
+    let count = 0;
+    return until(() => {
+        count = position.value === last ? count + 1 : 0;
+        last = position.value;
+        return count === 10;
+    });
+}
 
 // The first style in the list is Chromium's.
 function changeStyle(subpage) {
     find(subpage, widget => widget instanceof Adw.SwitchRow).active = true;
     find(subpage, widget => widget instanceof Adw.SpinRow && widget.title === 'Corner Radius').value = 20;
-    changed = JSON.stringify(styles().chromium);
+    return JSON.stringify(styles().chromium);
 }
 
-function removeStyle(row) {
-    const before = Object.keys(styles());
-    find(row, widget => widget instanceof Gtk.Button && widget.tooltip_text === 'Remove').emit('clicked');
-    removed = before.filter(id => !(id in styles())).join();
+async function openStyle() {
+    findRow(mainPages.at(-1)).emit('activated');
+    await until(() => subNav.get_mapped());
+}
+
+async function useStyles() {
+    const mapped = active.size > 0;
+    for (const page of mainPages)
+        win.set_visible_page(page);
+    await until(() => mainPages.filter(page => page.get_mapped()).length === 1);
+    const before = active.size;
+    await openStyle();
+    const changed = changeStyle(subNav.child);
+    win.pop_subpage();
+    await until(() => !subNav.get_mapped());
+    const popped = active.size - before;
+    const ids = Object.keys(styles());
+    find(findRow(mainPages.at(-1)), isRemove).emit('clicked');
+    const removed = ids.filter(id => !(id in styles())).join();
+    return `${mapped}, ${popped} popped; ${changed}, ${removed} removed`;
+}
+
+// From the middle of a list longer than the page.
+async function removeEntry() {
+    const page = mainPages[1];
+    settings.set_strv('blocklist', Array.from({length: 30}, (_, i) => `app${i}`));
+    win.set_visible_page(page);
+    const position = find(page, widget => widget instanceof Gtk.ScrolledWindow).vadjustment;
+    await until(() => position.upper > 2 * position.page_size);
+    const button = find(find(page, widget => widget.title === 'app15'), isRemove);
+    button.grab_focus();
+    await until(() => position.value > 0);
+    await untilStill(position);
+    const before = position.value;
+    button.emit('clicked');
+    await untilStill(position);
+    const row = win.get_focus()?.get_ancestor(Adw.ActionRow);
+    return `${row?.title}, ${position.value === before ? 'in place' : `scrolled from ${before} to ${position.value}`}`;
+}
+
+async function run() {
+    win.present();
+    await until(() => win.get_mapped());
+    const used = await useStyles();
+    const focus = await removeEntry();
+    // Closed while a subpage is shown.
+    win.set_visible_page(mainPages.at(-1));
+    await until(() => mainPages.at(-1).get_mapped());
+    await openStyle();
+    win.close();
+    await until(() => !win.get_mapped());
+    print(`${used}, ${active.size} closed\n${focus}`);
 }
 
 const loop = new GLib.MainLoop(null, false);
-let mapped = false;
-let afterPop = -1;
-let closed = false;
-let changed = '';
-let removed = '';
-
-win.connect('map', () => {
-    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-        try {
-            mapped = active.size > 0;
-            for (const page of mainPages)
-                win.set_visible_page(page);
-            const beforePush = active.size;
-            const row = findRow(mainPages.at(-1));
-            row.emit('activated');
-            const sub = subNav.get_child();
-            changeStyle(sub);
-            const pop = () => {
-                sub.connect('unmap', () => {
-                    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-                        afterPop = active.size - beforePush;
-                        removeStyle(findRow(mainPages.at(-1)));
-                        // Open a second subpage and close the window while it is shown.
-                        findRow(mainPages.at(-1)).emit('activated');
-                        const second = subNav.get_child();
-                        if (second.get_mapped())
-                            win.close();
-                        else
-                            second.connect('map', () => win.close());
-                        return GLib.SOURCE_REMOVE;
-                    });
-                });
-                win.pop_subpage();
-            };
-            if (sub.get_mapped())
-                pop();
-            else
-                sub.connect('map', pop);
-        } catch (e) {
-            printerr(e);
-            loop.quit();
-        }
-        return GLib.SOURCE_REMOVE;
-    });
-});
-win.connect('unmap', () => {
-    if (closed)
-        return;
-    closed = true;
-    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-        print(`${mapped}, ${afterPop} popped, ${active.size} closed; ${changed}, ${removed} removed`);
-        loop.quit();
-        return GLib.SOURCE_REMOVE;
-    });
-});
-win.present();
-loop.run();
+run().catch(printerr).finally(() => loop.quit());
+await loop.runAsync();

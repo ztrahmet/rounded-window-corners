@@ -139,7 +139,7 @@ class AppListGroup extends Adw.PreferencesGroup {
     }
 
     _fill() {
-        for (const row of this._rows)
+        for (const {row} of this._rows)
             this.remove(row);
         this._rows = [];
 
@@ -176,10 +176,15 @@ class AppListGroup extends Adw.PreferencesGroup {
 
     _addRow(row, key, id) {
         const remove = flatButton('user-trash-symbolic', _('Remove'));
+        const index = this._rows.length;
         remove.connect('clicked', () => {
-            // Else another row takes the focus, and the page scrolls to it.
-            this.get_root().set_focus(null);
+            // The next entry takes the focus. The new rows have no place yet, so the page would scroll away for it.
+            const viewport = this.get_ancestor(Gtk.Viewport);
+            viewport.scroll_to_focus = false;
             this._remove(key, id);
+            const next = this._rows[index] ?? this._rows.at(-1);
+            (next?.remove ?? this._add).grab_focus();
+            viewport.scroll_to_focus = true;
         });
         row.add_suffix(remove);
 
@@ -189,6 +194,6 @@ class AppListGroup extends Adw.PreferencesGroup {
             row.connect('activated', () => this._open(key, id, row.title));
         }
         this.add(row);
-        this._rows.push(row);
+        this._rows.push({row, remove});
     }
 });
