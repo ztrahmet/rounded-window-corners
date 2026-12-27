@@ -97,25 +97,9 @@ const rwcTest = {
         });
     },
 
-    // Stores a pixbuf of the top-left of the stage, or the error, in rwcTest.shot.
+    // Stores a pixbuf of the top-left of monitor 0's next frame, or the error, in rwcTest.shot. It's the frame shown:
+    // painted again off screen, windows count as still, and before Mutter 48.5 buffers can mix.
     capture(width = 500, height = 400) {
-        const {Clutter, Gio, Mtk, Shell} = imports.gi;
-        rwcTest.shot = null;
-        rwcTest.shotScale = global.display.get_monitor_scale(0);
-        const content = global.stage.paint_to_content(new Mtk.Rectangle({x: 0, y: 0, width, height}),
-            rwcTest.shotScale, null, Clutter.PaintFlag.NO_CURSORS);
-        Shell.Screenshot.composite_to_stream(content.get_texture(), 0, 0, -1, -1, 1, null, 0, 0, 1,
-            Gio.MemoryOutputStream.new_resizable(), (o, res) => {
-                try {
-                    rwcTest.shot = Shell.Screenshot.composite_to_stream_finish(res);
-                } catch (e) {
-                    rwcTest.shot = e;
-                }
-            });
-    },
-
-    // As capture(), from monitor 0's next frame as shown, not painted again off screen, where windows count as still.
-    captureScreen(width, height) {
         const {Cogl, Gio, Shell} = imports.gi;
         rwcTest.shot = null;
         const view = global.stage.peek_stage_views()[0];

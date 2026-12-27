@@ -943,7 +943,7 @@ keep_pattern desktop insideOf
 keep_moving() {
   ev "globalThis.rwcClone = new imports.gi.Clutter.Clone({source: $pattern, x: 40, y: 400, scale_x: 0.6, scale_y: 0.6});
       Main.layoutManager.uiGroup.add_child(rwcClone);
-      rwcTest.captureScreen(global.stage.width, global.stage.height); 0" >/dev/null
+      rwcTest.capture(global.stage.width, global.stage.height); 0" >/dev/null
   wait_for ok "rwcTest.shot === null ? 'pending' : rwcTest.keep('$1', rwcTest.previewOf($pattern))" >/dev/null
   ev "rwcClone.destroy(); 0" >/dev/null
 }

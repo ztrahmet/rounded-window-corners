@@ -1,22 +1,24 @@
 # Headless GNOME Shell for the integration tests, on the Fedora release that ships it.
 ARG FEDORA=45
 FROM registry.fedoraproject.org/fedora:${FEDORA}
+# --disablerepo=updates gives the GNOME version the release came with.
+ARG DNF_ARGS=
 
 # Archive mirrors for older Fedora releases can be slow or unresponsive.
 RUN printf 'fastestmirror=True\ntimeout=10\nminrate=100k\n' >> /etc/dnf/dnf.conf
 
-RUN dnf install -y --setopt=install_weak_deps=False \
+RUN dnf install -y $DNF_ARGS --setopt=install_weak_deps=False \
         gnome-shell mesa-dri-drivers dbus-daemon \
         libadwaita-demo procps-ng zip unzip xprop python3 \
     && dnf clean all
 
 # A video window whose main buffer is 1x1, stretched by a viewport, as mpv's dmabuf-wayland output draws it.
-RUN dnf install -y --setopt=install_weak_deps=False \
+RUN dnf install -y $DNF_ARGS --setopt=install_weak_deps=False \
         gstreamer1 gstreamer1-plugins-base gstreamer1-plugins-bad-free \
     && dnf clean all
 
 # Real GTK themes, to check that the extension ignores them as libadwaita does.
-RUN dnf install -y --setopt=install_weak_deps=False --skip-unavailable \
+RUN dnf install -y $DNF_ARGS --setopt=install_weak_deps=False --skip-unavailable \
         arc-theme breeze-gtk-gtk4 yaru-gtk4-theme \
     && dnf clean all
 
