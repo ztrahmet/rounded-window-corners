@@ -36,7 +36,7 @@ EXTENSIONS="['$UUID', 'rwc-test-helper@local']" dbus-run-session -- bash -c '
   gsettings set org.gnome.desktop.background picture-uri ""
   gsettings set org.gnome.desktop.interface enable-animations false
   gsettings set org.gnome.mutter experimental-features "[\"scale-monitor-framebuffer\"]" 2>/dev/null || true
-  exec gnome-shell --headless --virtual-monitor 1440x900 --wayland-display=rwc-ci
+  exec gnome-shell --headless --virtual-monitor 1920x1200 --wayland-display=rwc-ci
 ' > $ROOT/log/shell.log 2>&1 &
 SHELL_JOB=$!
 
@@ -914,6 +914,31 @@ eset sharp-windows false
 ev "rwcTest.setScale(1); 0" >/dev/null
 wait_for 1 "$monitor_scale" >/dev/null
 chk "back at 100%: smear handling is off" "0" "$(wait_for 0 "$smear")"
+
+# By default, GNOME 48 and 49 lay out monitors in screen pixels, and two of them make a style pixel at 200%. Windows
+# must look as they do in the other layout.
+for layout in logical physical; do
+  physical=$([ $layout = physical ] && echo true || echo false)
+  unit=$([ $layout = physical ] && echo 2 || echo 1)
+  $physical && gset set org.gnome.mutter experimental-features "[]" 2>/dev/null
+  ev "rwcTest.setScale(2, $physical); 0" >/dev/null
+  need "2|$((960 * unit))" "$monitor_scale+'|'+global.stage.width" "the monitor is not at 200% in $layout pixels"
+  ev "const w = ($wl).metaWindow; w.activate(global.get_current_time());
+      w.move_resize_frame(true, ...[40, 40, 400, 300].map(v => v * $unit)); 0" >/dev/null
+  wait_for "$((400 * unit))|ok" \
+    "($wl).metaWindow.get_frame_rect().width+'|'+(rwcTest.boundsError($wl) || 'ok')" >/dev/null
+  sleep 1
+  ev "rwcTest.captureWindow($wl); 0" >/dev/null
+  wait_for ok "rwcTest.shot === null ? 'pending' :
+    rwcTest.keep('$layout', [0, 0, rwcTest.shot.get_width(), rwcTest.shot.get_height()])" >/dev/null
+done
+chk "at 200%, a window looks the same with monitors laid out in screen pixels" "same" \
+  "$(val "const d = rwcTest.difference('physical', 'logical'); d < 0.5 ? 'same' : 'differs by ' + d")"
+chk "X11: and there its corners are as large as an app's that scales itself" "2" \
+  "$(wait_for 2 "''+rwcTest.effect($x11)._uniforms.get('texelScale')[0]")"
+gset set org.gnome.mutter experimental-features '["scale-monitor-framebuffer"]' 2>/dev/null
+ev "rwcTest.setScale(1); 0" >/dev/null
+need "1|1920" "$monitor_scale+'|'+global.stage.width" "the monitor did not change back to 100%"
 
 # Clutter draws a window through a buffer at the next whole scale, which resamples it at fractional scales (#20), and
 # samples that buffer unfiltered in the overview (#2); with Keep Windows Sharp it's drawn as without the extension.

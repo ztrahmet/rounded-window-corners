@@ -57,7 +57,7 @@ const rwcTest = {
         const win = actor.metaWindow;
         const f = win.get_frame_rect();
         const b = win.get_buffer_rect();
-        const want = [f.x - b.x, f.y - b.y, f.x - b.x + f.width, f.y - b.y + f.height];
+        const want = [f.x - b.x, f.y - b.y, f.x - b.x + f.width, f.y - b.y + f.height].map(v => v / effect.unit);
         const got = effect.rwcArgs[0];
         if (want.every((v, i) => Math.abs(v - got[i]) < 0.5))
             return '';
@@ -81,7 +81,7 @@ const rwcTest = {
         const scales = actor.peek_stage_views().map(view => view.get_scale());
         const picture = actor.get_children().find(c => c.constructor.$gtype.name.startsWith('MetaSurface'));
         const want = {
-            texelScale: actor.get_resource_scale(),
+            texelScale: actor.get_resource_scale() * effect.unit,
             smear: scales.length > 0 ? Number(Math.max(...scales) % 1 !== 0) : effect._smear,
             borderRemovalWidth: removal,
             pictureOpacity: picture.opacity / 255,
@@ -90,18 +90,20 @@ const rwcTest = {
             .map(([name, value]) => `${name} ${effect._uniforms.get(name)[0]} for ${value}`).join(', ');
     },
 
-    // The shell serves DisplayConfig itself, so the calls must not block.
-    setScale(scale) {
+    // The shell serves DisplayConfig itself, so the calls must not block. In physical pixels, monitors are laid out as
+    // by default before GNOME 50, which has a property for it instead of a setting.
+    setScale(scale, physical = false) {
         const {Gio, GLib} = imports.gi;
         const call = (method, params, done) => Gio.DBus.session.call('org.gnome.Mutter.DisplayConfig',
             '/org/gnome/Mutter/DisplayConfig', 'org.gnome.Mutter.DisplayConfig', method, params, null, 0, -1, null,
             (bus, res) => done?.(bus.call_finish(res).deepUnpack()));
-        call('GetCurrentState', null, ([serial, monitors]) => {
+        call('GetCurrentState', null, ([serial, monitors, , {'supports-changing-layout-mode': changes}]) => {
             const [[connector], modes] = monitors[0];
             const mode = modes.find(m => 'is-current' in m[6]);
             const supported = mode[5].find(s => Math.abs(s - scale) < 0.01);
             call('ApplyMonitorsConfig', new GLib.Variant('(uua(iiduba(ssa{sv}))a{sv})',
-                [serial, 1, [[0, 0, supported, 0, true, [[connector, mode[0], {}]]]], {}]), null);
+                [serial, 1, [[0, 0, supported, 0, true, [[connector, mode[0], {}]]]],
+                    changes ? {'layout-mode': new GLib.Variant('u', physical ? 2 : 1)} : {}]), null);
         });
     },
 
