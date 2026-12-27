@@ -1539,6 +1539,7 @@ chk "the preferences change and remove a style, and disconnect every settings ha
   "$(sed -n 1p <<< "$used")"
 chk "removing an entry moves the focus to the next one, and doesn't scroll" "app16, in place" \
   "$(sed -n 2p <<< "$used")"
+chk "Pick Window is greyed out until a window is picked" "greyed out, then ready" "$(sed -n 3p <<< "$used")"
 
 chk "what the effect read from its window matched the window whenever it was drawn" "ok" \
   "$(val "global.stage.disconnect(rwcInputsHook); rwcInputs || 'ok'")"

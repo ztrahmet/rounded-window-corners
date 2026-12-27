@@ -1,5 +1,5 @@
 // Uses the preferences, and prints a line for each: a style changed and removed, with the settings handlers left after
-// closing a subpage and the window; the focus and scroll position once an entry is removed.
+// closing a subpage and the window; the focus and scroll position once an entry is removed; the button to pick windows.
 import Adw from 'gi://Adw?version=1';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -37,6 +37,7 @@ const ext = extensionManager.createExtensionObject({
 });
 
 const {default: Prefs} = await import(`file://${extDir}/prefs.js`);
+const {chooseWindow} = await import(`file://${extDir}/prefs/windowChooser.js`);
 const prefs = new Prefs({...ext.metadata, dir: ext.dir, path: ext.path});
 ext.stateObj = prefs;
 prefs.getSettings = () => settings;
@@ -88,6 +89,11 @@ function untilStill(position) {
     });
 }
 
+function evalInShell(code) {
+    return Gio.DBus.session.call('org.gnome.Shell', '/org/gnome/Shell', 'org.gnome.Shell', 'Eval',
+        new GLib.Variant('(s)', [code]), null, Gio.DBusCallFlags.NONE, -1, null);
+}
+
 // The first style in the list is Chromium's.
 function changeStyle(subpage) {
     find(subpage, widget => widget instanceof Adw.SwitchRow).active = true;
@@ -135,18 +141,33 @@ async function removeEntry() {
     return `${row?.title}, ${position.value === before ? 'in place' : `scrolled from ${before} to ${position.value}`}`;
 }
 
+async function pickWindow() {
+    chooseWindow(win, [], () => {});
+    const pick = find(win, widget => widget instanceof Adw.ButtonRow && widget.title === 'Pick Window');
+    await until(() => pick.get_mapped());
+    pick.activate();
+    const waiting = pick.sensitive;
+    // As Escape does.
+    await evalInShell(`Main.extensionManager.lookup('${metadata.uuid}').stateObj._picker._inspector._close()`);
+    await until(() => pick.sensitive);
+    win.visible_dialog.close();
+    await until(() => !pick.get_mapped());
+    return waiting ? 'not greyed out' : 'greyed out, then ready';
+}
+
 async function run() {
     win.present();
     await until(() => win.get_mapped());
     const used = await useStyles();
     const focus = await removeEntry();
+    const picked = await pickWindow();
     // Closed while a subpage is shown.
     win.set_visible_page(mainPages.at(-1));
     await until(() => mainPages.at(-1).get_mapped());
     await openStyle();
     win.close();
     await until(() => !win.get_mapped());
-    print(`${used}, ${active.size} closed\n${focus}`);
+    print(`${used}, ${active.size} closed\n${focus}\n${picked}`);
 }
 
 const loop = new GLib.MainLoop(null, false);

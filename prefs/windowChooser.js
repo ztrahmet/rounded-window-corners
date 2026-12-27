@@ -60,15 +60,18 @@ export function chooseWindow(parent, exclude, chosen, edited = '') {
     title.connect('changed', changed);
     changed();
     pick.connect('activated', async () => {
+        // Greyed out until a window is picked, or for good if the extension is turned off.
+        pick.sensitive = false;
         try {
             const reply = await Gio.DBus.session.call('org.gnome.Shell', PICKER_PATH, PICKER_INTERFACE, 'PickWindow',
                 null, null, Gio.DBusCallFlags.NONE, GLib.MAXINT32, null);
             const picked = reply.deepUnpack();
             if (picked.some(Boolean))
                 [wmClass.text, title.text] = picked;
+            pick.sensitive = true;
+            pick.grab_focus();
         } catch {
             // The extension is turned off.
-            pick.sensitive = false;
         }
     });
     cancel.connect('clicked', () => dialog.close());
