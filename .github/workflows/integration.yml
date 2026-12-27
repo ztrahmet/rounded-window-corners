@@ -26,6 +26,8 @@ jobs:
       matrix:
         include:
           - {fedora: '42', gnome: '48'}
+          # Some distributions stay on early versions, which lack fixes in Mutter.
+          - {fedora: '42', gnome: '48.0', dnf: '--disablerepo=updates'}
           - {fedora: '43', gnome: '49'}
           - {fedora: '44', gnome: '50'}
           - {fedora: '45', gnome: '51'}
@@ -36,6 +38,7 @@ jobs:
         run: |
           podman build -f tests/integration/Containerfile \
             --build-arg FEDORA=${{ matrix.fedora }} \
+            --build-arg DNF_ARGS=${{ matrix.dnf }} \
             -t rwc-test tests/integration/
 
       # Without --privileged the shell cannot take screenshots and the pixel checks are skipped.
