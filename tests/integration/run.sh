@@ -1093,6 +1093,18 @@ for sharp in false true; do
   name=$([ $sharp = true ] && echo 'Keep Windows Sharp draws a window' || echo 'a rounded window is')
   chk "with HDR switched on after rounding, $name as bright as without the extension" "same" \
     "$(same_as_plain "$(bright)")"
+  # An effect that bends the window draws it in the window's own color state, which ours must not change.
+  ev "const w = ($x11).metaWindow; w.move_resize_frame(true, 40, 40, 400, 300); w.raise(); 0" >/dev/null
+  need 40,40 "const f=($x11).metaWindow.get_frame_rect(); f.x+','+f.y" "the X11 window did not move"
+  sleep 0.5
+  measure "rwcTest.keep('rest-$sharp', rwcTest.insideOf($x11))" >/dev/null
+  ev "rwcTest.bend($x11); 0" >/dev/null
+  sleep 0.5
+  measure "rwcTest.keep('bent-$sharp', rwcTest.insideOf($x11))" >/dev/null
+  ev "$x11.remove_effect_by_name('still'); 0" >/dev/null
+  chk "with HDR on, $name in the same colors while it's bent" "same" \
+    "$(val "const d = rwcTest.difference('bent-$sharp', 'rest-$sharp'); d < 0.5 ? 'same' : 'differs by ' + d")"
+  wait_for true "$(rounded "$x11")" >/dev/null
 done
 hdr false
 ev "$surface.set_color_state(rwcColorState); 0" >/dev/null
@@ -1146,11 +1158,7 @@ chk "Keep Windows Sharp: overview after overview, through the app grid, a window
   "$(val "const fresh = $sharp_effect._buffers.filter(b => !rwcKept.has(b)).length;
      fresh ? fresh + ' new buffers' : 'kept'")"
 # An effect that bends the window moves ours to its picture and back.
-ev "const {Clutter, GObject} = imports.gi;
-    const Still = GObject.registerClass(class Still extends Clutter.DeformEffect { vfunc_deform_vertex() {} });
-    globalThis.rwcKept = $sharp_effect._buffers[0];
-    $pattern.add_effect_with_name('still', new Still());
-    rwcTest.tracker()._windows.get($pattern).followAnimation(); 0" >/dev/null
+ev "globalThis.rwcKept = $sharp_effect._buffers[0]; rwcTest.bend($pattern); 0" >/dev/null
 bent=$(wait_for still "$pattern.get_effects().map(e=>e.get_name()).join()")
 sleep 0.5
 ev "$pattern.remove_effect_by_name('still'); 0" >/dev/null

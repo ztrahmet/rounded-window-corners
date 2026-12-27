@@ -17,6 +17,14 @@ const rwcTest = {
         ? win.set_maximize_flags(Meta.MaximizeFlags.VERTICAL)
         : win.maximize(Meta.MaximizeFlags.VERTICAL),
 
+    // Adds an effect that bends a window, as Compiz's do, but moves nothing.
+    bend(actor) {
+        const {Clutter, GObject} = imports.gi;
+        rwcTest.Still ??= GObject.registerClass(class Still extends Clutter.DeformEffect { vfunc_deform_vertex() {} });
+        actor.add_effect_with_name('still', new rwcTest.Still());
+        rwcTest.tracker()._windows.get(actor).followAnimation();
+    },
+
     shouldRound(actor) {
         const win = actor.metaWindow;
         return win.get_window_type() === Meta.WindowType.NORMAL && !rwcTest.isAdwaita(actor) &&
@@ -110,7 +118,7 @@ const rwcTest = {
             global.stage.disconnect(id);
             const [w, h] = [Math.round(width * rwcTest.shotScale), Math.round(height * rwcTest.shotScale)];
             const context = global.stage.context.get_backend().get_cogl_context();
-            const texture = Cogl.Texture2D.new_with_size(context, w, h);
+            const texture = Cogl.Texture2D.new_with_format(context, w, h, Cogl.PixelFormat.RGBX_8888);
             const offscreen = Cogl.Offscreen.new_with_texture(texture);
             offscreen.allocate();
             view.get_framebuffer().blit(offscreen, 0, 0, 0, 0, w, h);
