@@ -1133,6 +1133,19 @@ cycle_overview; cycle_overview
 chk "Keep Windows Sharp: overview after overview, through the app grid, a window keeps its buffers" "kept" \
   "$(val "const fresh = $sharp_effect._buffers.filter(b => !rwcKept.has(b)).length;
      fresh ? fresh + ' new buffers' : 'kept'")"
+# An effect that bends the window moves ours to its picture and back.
+ev "const {Clutter, GObject} = imports.gi;
+    const Still = GObject.registerClass(class Still extends Clutter.DeformEffect { vfunc_deform_vertex() {} });
+    globalThis.rwcKept = $sharp_effect._buffers[0];
+    $pattern.add_effect_with_name('still', new Still());
+    rwcTest.tracker()._windows.get($pattern).followAnimation(); 0" >/dev/null
+bent=$(wait_for still "$pattern.get_effects().map(e=>e.get_name()).join()")
+sleep 0.5
+ev "$pattern.remove_effect_by_name('still'); 0" >/dev/null
+wait_for true "$sharp_on" >/dev/null
+sleep 0.5
+chk "Keep Windows Sharp: a window keeps its buffers when it's bent" "still|true" \
+  "$bent|$(val "''+$sharp_effect._buffers.includes(rwcKept)")"
 # Updating a uniform on the disabled plain effect must not mark Keep Windows Sharp dirty.
 ev "const a=$pattern, e=rwcTest.effect(a), s=$sharp_effect;
     const origFill=s._fill.bind(s), oldSmear=e._uniforms.get('smear')[0];
