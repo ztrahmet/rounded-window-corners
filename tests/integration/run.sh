@@ -987,6 +987,27 @@ chk "at 200%, a window looks the same with monitors laid out in screen pixels" "
   "$(val "const d = rwcTest.difference('physical', 'logical'); d < 0.5 ? 'same' : 'differs by ' + d")"
 chk "X11: and there its corners are as large as an app's that scales itself" "2" \
   "$(wait_for 2 "''+rwcTest.effect($x11)._uniforms.get('texelScale')[0]")"
+# Without a shadow, an X11 window's buffer keeps its size and place when only the scale changes.
+eset sharp-windows true; eset custom-style true; eset shadow-opacity 0.0
+ev "rwcTest.setScale(1, true); 0" >/dev/null
+need "1|1920" "$monitor_scale+'|'+global.stage.width" "the monitor is not at 100% in screen pixels"
+ev "($wl).metaWindow.minimize();
+    const w = ($x11).metaWindow; w.move_resize_frame(true, 100, 100, 600, 400); w.raise(); 0" >/dev/null
+sleep 1
+# After a resize, the next repaint makes its buffer fit.
+ev "$x11.queue_redraw(); 0" >/dev/null
+sleep 0.5
+ev "rwcTest.setScale(2, true); 0" >/dev/null
+need 2 "''+rwcTest.effect($x11).unit" "the X11 window did not follow the scale"
+sleep 1
+# Both the frame and the capture are in screen pixels here. The last point is beside the window.
+chk "X11: Keep Windows Sharp draws the whole window when the scale changes" "true|false" \
+  "$(measure "const f=($x11).metaWindow.get_frame_rect(), pixel=rwcTest.pixels();
+     const at = (x, y) => pixel(f.x + f.width * x, f.y + f.height * y).join();
+     typeof pixel === 'string' ? pixel : (at(0.9, 0.9) === at(0.4, 0.4))+'|'+(at(1.2, 0.9) === at(0.4, 0.4))" \
+    "global.stage.width / 2, global.stage.height / 2")"
+ev "($wl).metaWindow.unminimize(); 0" >/dev/null
+for key in sharp-windows custom-style shadow-opacity; do gset --schemadir $EXT/schemas reset $SCHEMA $key; done
 gset set org.gnome.mutter experimental-features '["scale-monitor-framebuffer"]' 2>/dev/null
 ev "rwcTest.setScale(1); 0" >/dev/null
 need "1|1920" "$monitor_scale+'|'+global.stage.width" "the monitor did not change back to 100%"
