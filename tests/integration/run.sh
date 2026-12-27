@@ -391,7 +391,8 @@ follows "an import edited while GTK computes the style" 10
 ev "GLib.setenv('G_MESSAGES_DEBUG', 'all', true); 0" >/dev/null
 css 11 > $CSS/gtk.css; follows "an edit while the Shell logs debug messages" 11
 ev "GLib.unsetenv('G_MESSAGES_DEBUG'); 0" >/dev/null
-printf 'window.csd:focus-within { border-radius: 12px; }\n' > $CSS/gtk.css; follows "a radius for a window with the focus in it" 12
+printf 'window.csd:focus-within { border-radius: 12px; }\n' > $CSS/gtk.css
+follows "a radius for a window with the focus in it" 12
 printf 'window.csd { border-radius: 13px; } window.csd:backdrop { border-radius: 4px; }\n' > $CSS/gtk.css
 chk "gtk.css: a radius of its own for a window without the focus" "13,4" \
   "$(wait_for 13,4 "[$wl,$x11].map(a=>rwcTest.effect(a).rwcArgs[1].radii[0]).join()")"

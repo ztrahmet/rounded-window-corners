@@ -63,6 +63,8 @@ At a radius of 0, a window keeps its outline and shadow, as libadwaita's do.
 - An app that draws larger corners than the radius keeps its own corners. For GTK apps,
   give them the same radius in `gtk.css`, as the tip in [Customization](customization.md)
   shows.
+- What an app draws past its window's edge, as some do with menus in small windows, is cut
+  off there.
 - Toolkits are recognized by the libraries an app has loaded, which Linux hides for apps
   that guard their memory. Their windows are still rounded, but toolkit lists and styles
   don't apply to them.
@@ -71,7 +73,8 @@ At a radius of 0, a window keeps its outline and shadow, as libadwaita's do.
   scales, everywhere ([#20](https://github.com/ztrahmet/rounded-window-corners/issues/20)),
   unless **Keep Windows Sharp** is on. Both come from mutter and are tracked upstream.
 - Mutter doesn't hide a window with an effect or let it hide what's behind it, so a covered
-  rounded window, and any window behind a rounded one, still draws whenever its app does.
+  rounded window, and any window behind a rounded one, still draws whenever its app or what
+  covers it does.
 
 ## Performance
 

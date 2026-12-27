@@ -113,7 +113,8 @@
       <default>0</default>
       <summary>How far the shadow is moved, in pixels</summary>
       <description>
-        With the default distance, blur and opacity, the shadow is libadwaita’s, in layers. Otherwise it is a single one.
+        With the default distance, blur and opacity, the shadow is libadwaita’s, in layers. Otherwise it is a single
+        one.
       </description>
     </key>
     <key name="shadow-blur" type="i">
