@@ -245,6 +245,7 @@ ev "const {Clutter, Cogl, GObject, Shell} = imports.gi;
       : class Opener extends Clutter.ShaderEffect {
         vfunc_get_static_snippet() { return Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, '', ''); }
       });
+    rwcTest.Opener = Opener;
     rwcTest.shouldAnimate = Main.wm._shouldAnimateActor;
     Main.wm._shouldAnimateActor = actor => {
       actor.ease = () => {
@@ -267,6 +268,12 @@ chk "a shader that closes a window draws the finished one" "opener|$ours" "$(wai
 ev "Main.wm._shouldAnimateActor = rwcTest.shouldAnimate;
     Main.wm._destroyWindowDone(global.window_manager, rwcTest.animated); delete rwcTest.animated; 0" >/dev/null
 kill $ANIMATED
+# One that another extension keeps on a window stays after ours, also when they are made anew.
+ev "$wl.add_effect_with_name('stays', new rwcTest.Opener()); 0" >/dev/null
+disable_ext
+ev "Main.extensionManager.enableExtension('$UUID'); 0" >/dev/null
+chk "a shader that stays on a window stays after ours" "$ours,stays|" "$(wait_for "$ours,stays|" "$order")"
+ev "$wl.remove_effect_by_name('stays'); 0" >/dev/null
 
 for size in "700 500" "900 650" "800 600"; do
   ev "$x11.metaWindow.move_resize_frame(true, 100, 100, ${size% *}, ${size#* }); 0" >/dev/null; sleep 0.3
@@ -626,10 +633,15 @@ wait $PICK
 chk "the preferences get the class and title of the window that is clicked" "('$WL_CLASS', 'rwc')" \
   "$(cat $ROOT/picked)"
 pick
+FIRST=$PICK
+pick
+sleep 0.5
 disable_ext
+wait $FIRST
+first=$?
 wait $PICK
-chk "disabling the extension ends a pick" "('', '')|false" \
-  "$(cat $ROOT/picked)|$(val "''+!!global.stage.get_grab_actor()")"
+chk "a second pick ends the first, and disabling the extension the second" "0|('', '')|false" \
+  "$first|$(cat $ROOT/picked)|$(val "''+!!global.stage.get_grab_actor()")"
 ev "Main.extensionManager.enableExtension('$UUID'); rwcMove(rwcAt[0], rwcAt[1]); 0" >/dev/null
 gset reset org.gnome.desktop.interface enable-hot-corners
 wait_for true,true,false "$states" >/dev/null
@@ -1146,6 +1158,16 @@ wait_for true "$sharp_on" >/dev/null
 sleep 0.5
 chk "Keep Windows Sharp: a window keeps its buffers when it's bent" "still|true" \
   "$bent|$(val "''+$sharp_effect._buffers.includes(rwcKept)")"
+# As for a window too large for the GPU's textures.
+ev "const s = $sharp_effect;
+    s._place = () => { throw new imports.gi.Gio.IOErrorEnum({code: 0, message: 'too large'}); };
+    s._release();
+    s.queue_repaint(); 0" >/dev/null
+sleep 0.5
+chk "Keep Windows Sharp: a window without room for its buffer is still drawn" "0|true" \
+  "$(val "const s = $sharp_effect; const r = s._buffers.length + '|' + (s._moving === null);
+     delete s._place; s.queue_repaint(); r")"
+sleep 0.5
 # Updating a uniform on the disabled plain effect must not mark Keep Windows Sharp dirty.
 ev "const a=$pattern, e=rwcTest.effect(a), s=$sharp_effect;
     const origFill=s._fill.bind(s), oldSmear=e._uniforms.get('smear')[0];
