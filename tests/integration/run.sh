@@ -1175,6 +1175,24 @@ for sharp in false true; do
   name=$([ $sharp = true ] && echo 'Keep Windows Sharp draws a window' || echo 'a rounded window is')
   chk "with HDR switched on after rounding, $name as bright as without the extension" "same" \
     "$(same_as_plain "$(bright)")"
+  if [ $sharp = false ]; then
+    # An HDR window's buffers are made in JavaScript, so a resize must not take a new one at every size.
+    ev "const win = ($pattern).metaWindow, effect = rwcTest.effect($pattern);
+        const {x, y, width, height} = win.get_frame_rect();
+        const sizes = new Set();
+        const timeline = new imports.gi.Clutter.Timeline({duration: 2000, actor: global.stage});
+        let frame = 0;
+        timeline.connect('new-frame', () => {
+            sizes.add(effect.get_target_size().join());
+            win.move_resize_frame(true, x, y, width + 2 * ++frame, height + frame);
+        });
+        timeline.connect('completed', () => { rwcSizes = sizes.size; });
+        globalThis.rwcSizes = null;
+        globalThis.rwcTimeline = timeline;
+        timeline.start(); 0" >/dev/null
+    chk "with HDR on, a resize takes few new buffers" "few" \
+      "$(wait_for few "rwcSizes === null ? 'resizing' : rwcSizes > 1 && rwcSizes < 8 ? 'few' : rwcSizes + ' sizes'")"
+  fi
   # An effect that bends the window draws it in the window's own color state, which ours must not change.
   ev "const w = ($x11).metaWindow; w.move_resize_frame(true, 40, 40, 400, 300); w.raise(); 0" >/dev/null
   need 40,40 "const f=($x11).metaWindow.get_frame_rect(); f.x+','+f.y" "the X11 window did not move"
