@@ -136,12 +136,12 @@ msgid "Allowlist"
 msgstr "Список дозволених"
 
 #: prefs/appsPage.js
-msgid "These apps are never rounded"
-msgstr "Ці програми ніколи не заокруглюються"
+msgid "These are never rounded"
+msgstr "Ці елементи ніколи не заокруглюються"
 
 #: prefs/appsPage.js
-msgid "Only these apps are rounded"
-msgstr "Заокруглюються лише ці програми"
+msgid "Only these are rounded"
+msgstr "Заокруглюються лише ці елементи"
 
 #: prefs/generalPage.js
 msgid "General"

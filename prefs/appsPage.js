@@ -48,11 +48,11 @@ class AppsPage extends Adw.PreferencesPage {
 
         const blocklist = new AppListGroup(settings, 'blocklist', 'blocklist-toolkits', 'blocklist-windows', {
             title: _('Blocklist'),
-            description: _('These apps are never rounded'),
+            description: _('These are never rounded'),
         });
         const allowlist = new AppListGroup(settings, 'allowlist', 'allowlist-toolkits', 'allowlist-windows', {
             title: _('Allowlist'),
-            description: _('Only these apps are rounded'),
+            description: _('Only these are rounded'),
         });
         settings.bind('use-allowlist', blocklist, 'visible',
             Gio.SettingsBindFlags.GET | Gio.SettingsBindFlags.INVERT_BOOLEAN);

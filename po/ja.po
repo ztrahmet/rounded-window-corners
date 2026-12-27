@@ -136,12 +136,12 @@ msgid "Allowlist"
 msgstr "許可リスト"
 
 #: prefs/appsPage.js
-msgid "These apps are never rounded"
-msgstr "これらのアプリは角を丸めません"
+msgid "These are never rounded"
+msgstr "以下の項目は角を丸めません"
 
 #: prefs/appsPage.js
-msgid "Only these apps are rounded"
-msgstr "これらのアプリだけ角を丸めます"
+msgid "Only these are rounded"
+msgstr "以下の項目だけ角を丸めます"
 
 #: prefs/generalPage.js
 msgid "General"

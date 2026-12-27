@@ -136,12 +136,12 @@ msgid "Allowlist"
 msgstr "允许列表"
 
 #: prefs/appsPage.js
-msgid "These apps are never rounded"
-msgstr "这些应用始终不使用圆角"
+msgid "These are never rounded"
+msgstr "以下各项始终不使用圆角"
 
 #: prefs/appsPage.js
-msgid "Only these apps are rounded"
-msgstr "仅这些应用使用圆角"
+msgid "Only these are rounded"
+msgstr "仅以下各项使用圆角"
 
 #: prefs/generalPage.js
 msgid "General"

@@ -136,12 +136,12 @@ msgid "Allowlist"
 msgstr "İzin Listesi"
 
 #: prefs/appsPage.js
-msgid "These apps are never rounded"
-msgstr "Bu uygulamalar asla yuvarlatılmaz"
+msgid "These are never rounded"
+msgstr "Bunlar asla yuvarlatılmaz"
 
 #: prefs/appsPage.js
-msgid "Only these apps are rounded"
-msgstr "Yalnızca bu uygulamalar yuvarlatılır"
+msgid "Only these are rounded"
+msgstr "Yalnızca bunlar yuvarlatılır"
 
 #: prefs/generalPage.js
 msgid "General"

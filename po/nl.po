@@ -136,12 +136,12 @@ msgid "Allowlist"
 msgstr "Toelatingslijst"
 
 #: prefs/appsPage.js
-msgid "These apps are never rounded"
-msgstr "Deze toepassingen worden nooit afgerond"
+msgid "These are never rounded"
+msgstr "Deze items worden nooit afgerond"
 
 #: prefs/appsPage.js
-msgid "Only these apps are rounded"
-msgstr "Alleen deze toepassingen worden afgerond"
+msgid "Only these are rounded"
+msgstr "Alleen deze items worden afgerond"
 
 #: prefs/generalPage.js
 msgid "General"

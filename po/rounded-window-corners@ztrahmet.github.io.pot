@@ -9,7 +9,7 @@ msgstr ""
 "Project-Id-Version: rounded-window-corners\n"
 "Report-Msgid-Bugs-To: https://github.com/ztrahmet/rounded-window-corners/"
 "issues\n"
-"POT-Creation-Date: 2026-12-25 09:20+0300\n"
+"POT-Creation-Date: 2026-12-27 22:22+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -140,11 +140,11 @@ msgid "Allowlist"
 msgstr ""
 
 #: prefs/appsPage.js
-msgid "These apps are never rounded"
+msgid "These are never rounded"
 msgstr ""
 
 #: prefs/appsPage.js
-msgid "Only these apps are rounded"
+msgid "Only these are rounded"
 msgstr ""
 
 #: prefs/generalPage.js

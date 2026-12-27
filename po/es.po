@@ -136,12 +136,12 @@ msgid "Allowlist"
 msgstr "Lista de permitidos"
 
 #: prefs/appsPage.js
-msgid "These apps are never rounded"
-msgstr "Estas aplicaciones nunca se redondean"
+msgid "These are never rounded"
+msgstr "Estos elementos nunca se redondean"
 
 #: prefs/appsPage.js
-msgid "Only these apps are rounded"
-msgstr "Solo se redondean estas aplicaciones"
+msgid "Only these are rounded"
+msgstr "Solo se redondean estos elementos"
 
 #: prefs/generalPage.js
 msgid "General"
