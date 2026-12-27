@@ -20,7 +20,9 @@ const rwcTest = {
     // Adds an effect that bends a window, as Compiz's do, but moves nothing.
     bend(actor) {
         const {Clutter, GObject} = imports.gi;
-        rwcTest.Still ??= GObject.registerClass(class Still extends Clutter.DeformEffect { vfunc_deform_vertex() {} });
+        rwcTest.Still ??= GObject.registerClass(class Still extends Clutter.DeformEffect {
+            vfunc_deform_vertex() {}
+        });
         actor.add_effect_with_name('still', new rwcTest.Still());
         rwcTest.tracker()._windows.get(actor).followAnimation();
     },
