@@ -162,8 +162,7 @@ ev 'global.get_window_actors().filter(a => a.metaWindow.get_title() === "rwc-pop
     .forEach(a => a.metaWindow.delete(global.get_current_time())); 0' >/dev/null
 need 3 "$windows" "the popover windows did not close"
 
-ev "rwcTest.spy(rwcTest.effect($wl)); const t = rwcTest.tracker(); t._windows.forEach(w => w && (w._updated = []));
-    t._syncAll(); 0" >/dev/null
+ev "rwcTest.spy(rwcTest.effect($wl)); rwcTest.tracker()._syncAll(); 0" >/dev/null
 chk "Wayland: effect bounds match the window frame" "ok" "$(wait_for ok "rwcTest.boundsError($wl) || 'ok'")"
 chk "X11: effect bounds match the window frame" "ok" "$(wait_for ok "rwcTest.boundsError($x11) || 'ok'")"
 # On X11 the effect goes on the window actor too, so it replaces mutter's own shadow.
@@ -286,7 +285,7 @@ done
 chk "X11: bounds follow every resize" "ok" "$(wait_for ok "rwcTest.boundsError($x11) || 'ok'")"
 # Spoil the bounds, then let only the app's picture report a new size: the bounds must recover.
 ev "const a=$x11; const e=rwcTest.effect(a);
-    e.update([0, 0, 1, 1], ...e.rwcArgs.slice(1)); rwcTest.tracker()._windows.get(a)._updated = [];
+    e.update([0, 0, 1, 1], ...e.rwcArgs.slice(1));
     a.get_texture().emit('size-changed'); 0" >/dev/null
 chk "X11: a late redraw re-syncs the bounds" "ok" "$(wait_for ok "rwcTest.boundsError($x11) || 'ok'")"
 # Rendered in software, a window's buffers are the Shell's memory. JavaScript handed a paint would keep its buffers
