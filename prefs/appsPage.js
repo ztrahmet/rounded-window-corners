@@ -38,7 +38,6 @@ class AppsPage extends Adw.PreferencesPage {
             refresh();
         });
         this.connect('unmap', () => settings.disconnect(changed));
-        refresh();
         mode.connect('notify::selected', () => {
             if ((mode.selected === 1) !== settings.get_boolean('use-allowlist'))
                 settings.set_boolean('use-allowlist', mode.selected === 1);

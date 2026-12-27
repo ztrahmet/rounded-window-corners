@@ -1,7 +1,9 @@
-// Opens the preferences, visits every page and a subpage, and reports active settings handlers at each step.
+// Opens the preferences, visits every page and a subpage, changes a style in it and removes it from the list. Reports
+// active settings handlers at each step, and what was stored.
 import Adw from 'gi://Adw?version=1';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Gtk from 'gi://Gtk?version=4.0';
 
 const [extDir, gresource] = ARGV;
 Gio.Resource.load(gresource)._register();
@@ -54,21 +56,38 @@ win.push_subpage = nav => {
 };
 prefs.fillPreferencesWindow(win);
 
-function findRow(widget) {
-    if (widget instanceof Adw.ActionRow && widget.activatable)
+function find(widget, matches) {
+    if (matches(widget))
         return widget;
     for (let child = widget.get_first_child(); child; child = child.get_next_sibling()) {
-        const found = findRow(child);
+        const found = find(child, matches);
         if (found)
             return found;
     }
     return null;
+}
+const findRow = page => find(page, widget => widget instanceof Adw.ActionRow && widget.activatable);
+const styles = () => settings.get_value('toolkit-styles').recursiveUnpack();
+
+// The first style in the list is Chromium's.
+function changeStyle(subpage) {
+    find(subpage, widget => widget instanceof Adw.SwitchRow).active = true;
+    find(subpage, widget => widget instanceof Adw.SpinRow && widget.title === 'Corner Radius').value = 20;
+    changed = JSON.stringify(styles().chromium);
+}
+
+function removeStyle(row) {
+    const before = Object.keys(styles());
+    find(row, widget => widget instanceof Gtk.Button && widget.tooltip_text === 'Remove').emit('clicked');
+    removed = before.filter(id => !(id in styles())).join();
 }
 
 const loop = new GLib.MainLoop(null, false);
 let mapped = false;
 let afterPop = -1;
 let closed = false;
+let changed = '';
+let removed = '';
 
 win.connect('map', () => {
     GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
@@ -80,12 +99,14 @@ win.connect('map', () => {
             const row = findRow(mainPages.at(-1));
             row.emit('activated');
             const sub = subNav.get_child();
+            changeStyle(sub);
             const pop = () => {
                 sub.connect('unmap', () => {
                     GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
                         afterPop = active.size - beforePush;
+                        removeStyle(findRow(mainPages.at(-1)));
                         // Open a second subpage and close the window while it is shown.
-                        row.emit('activated');
+                        findRow(mainPages.at(-1)).emit('activated');
                         const second = subNav.get_child();
                         if (second.get_mapped())
                             win.close();
@@ -112,7 +133,7 @@ win.connect('unmap', () => {
         return;
     closed = true;
     GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-        print(`${mapped}, ${afterPop} popped, ${active.size} closed`);
+        print(`${mapped}, ${afterPop} popped, ${active.size} closed; ${changed}, ${removed} removed`);
         loop.quit();
         return GLib.SOURCE_REMOVE;
     });

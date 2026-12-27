@@ -70,6 +70,8 @@ export function chooseApp(parent, exclude, chosen) {
     }
     list.set_filter_func(row => row.title.toLowerCase().includes(search.text.toLowerCase()));
     search.connect('search-changed', () => list.invalidate_filter());
+    // Escape, which the entry takes before the dialog.
+    search.connect('stop-search', () => dialog.close());
 
     const view = new Adw.ToolbarView({
         content: new Gtk.ScrolledWindow({child: list, hscrollbar_policy: Gtk.PolicyType.NEVER}),

@@ -1479,7 +1479,8 @@ done)
 shew_dir=$(for d in "${gs_res%/share/gnome-shell/*}"/lib*/gnome-shell/girepository-1.0; do
   [ -d "$d" ] && { printf '%s' "$d"; break; }
 done)
-chk "closing a subpage and the preferences disconnects every settings handler" "true, 0 popped, 0 closed" \
+chk "the preferences change and remove a style, and disconnect every settings handler when closed" \
+  'true, 0 popped, 0 closed; {"border-method":"off","custom-style":true,"corner-radius":20}, chromium removed' \
   "$(WAYLAND_DISPLAY=rwc-ci DBUS_SESSION_BUS_ADDRESS=$BUS \
     GI_TYPELIB_PATH="$shew_dir${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}" \
     gjs -m "$HERE/clients/prefs-lifecycle.js" "$EXT" "$gs_res" 2>/dev/null)"

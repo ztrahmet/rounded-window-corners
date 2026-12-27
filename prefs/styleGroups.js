@@ -190,7 +190,7 @@ export function addStyleGroups(page, style, customSubtitle, parent = null) {
         adjustment.connect('value-changed', () => style.set({[key]: adjustment.value}));
         shows.push(() => (adjustment.value = style.get(key)));
 
-        const row = new Adw.ActionRow({title: _('Opacity')});
+        const row = new Adw.ActionRow({title: _('Opacity'), activatable_widget: scale});
         row.add_suffix(scale);
         return row;
     };
@@ -298,5 +298,4 @@ export function addStyleGroups(page, style, customSubtitle, parent = null) {
         refresh();
     });
     page.connect('unmap', () => style.disconnect(changed));
-    refresh();
 }

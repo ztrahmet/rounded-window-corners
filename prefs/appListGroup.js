@@ -76,6 +76,8 @@ class AppListGroup extends Adw.PreferencesGroup {
             css_classes: ['flat'],
             valign: Gtk.Align.CENTER,
         });
+        // Its default name is the tooltip of its menu.
+        this._add.update_property([Gtk.AccessibleProperty.LABEL], [_('Add App…')]);
         this._add.connect('clicked', () => chooseApp(this, this._ids(key), id => this._append(key, id)));
         this.header_suffix = this._add;
 
@@ -96,7 +98,6 @@ class AppListGroup extends Adw.PreferencesGroup {
             this._fill();
         });
         this.connect('unmap', () => changed.forEach(id => settings.disconnect(id)));
-        this._fill();
     }
 
     // Lists of apps, toolkits or windows are string arrays, their styles dictionaries by ID.
@@ -175,7 +176,11 @@ class AppListGroup extends Adw.PreferencesGroup {
 
     _addRow(row, key, id) {
         const remove = flatButton('user-trash-symbolic', _('Remove'));
-        remove.connect('clicked', () => this._remove(key, id));
+        remove.connect('clicked', () => {
+            // Else another row takes the focus, and the page scrolls to it.
+            this.get_root().set_focus(null);
+            this._remove(key, id);
+        });
         row.add_suffix(remove);
 
         if (this._open) {
