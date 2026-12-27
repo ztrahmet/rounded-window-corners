@@ -58,6 +58,8 @@ At a radius of 0, a window keeps its outline and shadow, as libadwaita's do.
 
 - A dashed, dotted or double outline in `gtk.css` is drawn as a solid line. A radius in
   percent counts from a window of 1000 × 1000 px.
+- `gtk.css` and high contrast are followed only if the Shell finds GNOME's `gjs` command,
+  which NixOS doesn't put on the `PATH`.
 - An app that draws larger corners than the radius keeps its own corners. For GTK apps,
   give them the same radius in `gtk.css`, as the tip in [Customization](customization.md)
   shows.
