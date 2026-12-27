@@ -1315,6 +1315,19 @@ ev "const a=$pattern, e=rwcTest.effect(a), s=$sharp_effect;
     e._setUniform('smear', [oldSmear ? 0 : 1]); global.stage.queue_redraw(); 0" >/dev/null
 chk "Keep Windows Sharp: a disabled plain effect uniform update does not dirty it" "false" \
   "$(wait_for false "rwcDirtied")"
+# It must repaint when anything it draws with changes, even the width of the border it hides, and only then.
+ev "const w = rwcTest.tracker()._windows.get($pattern);
+    globalThis.rwcRepaints = 0;
+    w._sharp.queue_repaint = () => { rwcRepaints++; };
+    w.sync(); w.sync(); 0" >/dev/null
+unchanged=$(val "''+rwcRepaints")
+eset border-width 3
+wait_for 3 "''+rwcTest.effect($pattern)._borderWidth" >/dev/null
+chk "Keep Windows Sharp: only a change repaints it, and a wider border does" "0|true" \
+  "$unchanged|$(val "''+(rwcRepaints > 0)")"
+ev "delete $sharp_effect.queue_repaint; 0" >/dev/null
+eset border-width 1
+wait_for 1 "''+rwcTest.effect($pattern)._borderWidth" >/dev/null
 # Continuous repainting after leaving the overview still drops unused buffers once KEEP_USEC has passed.
 ev "const a = $pattern, s = $sharp_effect;
     globalThis.rwcPruned = 'pending';
