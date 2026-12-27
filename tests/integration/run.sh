@@ -1067,7 +1067,7 @@ done
 # Shows the pattern window at more sizes, as a dock's previews do: clones at the given scales.
 clone_pattern() {
   ev "globalThis.rwcClones = [$1].map((s, i) => {
-        const c = new imports.gi.Clutter.Clone({source: $pattern, x: 40 + i * 300, y: 500, scale_x: s, scale_y: s});
+        const c = new imports.gi.Clutter.Clone({source: $pattern, x: 40 + i * 300, y: 900, scale_x: s, scale_y: s});
         Main.layoutManager.uiGroup.add_child(c);
         return c;
       }); 0" >/dev/null
@@ -1075,13 +1075,19 @@ clone_pattern() {
 # Shown at more sizes than Keep Windows Sharp keeps buffers for, a window still goes idle.
 eset sharp-windows true
 wait_for true "$sharp_on" >/dev/null
-clone_pattern 0.5,0.4,0.3,0.2
+clone_pattern 0.5,0.4,0.3,0.2,0.1
 sleep 2
+# The clones that show the window's gray, not the blue desktop.
+drawn=$(measure "rwcTest.shot === null ? 'pending' : ''+rwcClones.filter(({x, y}) =>
+    rwcTest.keep('clone', [x + 10, y + 30, x + 50, y + 60]) === 'ok' &&
+    rwcTest.kept.clone.every((v, i, all) => i % 3 || Math.abs(v - all[i + 2]) < 32)).length" \
+  "global.stage.width, global.stage.height")
 ev "globalThis.rwcFrames = 0; globalThis.rwcHook = global.stage.connect('after-paint', () => rwcFrames++); 0" >/dev/null
 sleep 2
-chk "Keep Windows Sharp: a window shown at five sizes goes idle" "idle" \
+chk "Keep Windows Sharp: a window shown at six sizes goes idle" "idle" \
   "$(val "global.stage.disconnect(rwcHook); rwcClones.forEach(c => c.destroy());
      rwcFrames < 10 ? 'idle' : rwcFrames + ' frames in 2 s'")"
+chk "Keep Windows Sharp: and is drawn at each of them" "5" "$drawn"
 # Shown at three sizes and left idle, it keeps a buffer for each, and draws the next repaint from them. Frames
 # aren't counted, as the top bar's clock and the apps draw their own. A frame that stalls for 100 ms while the window
 # wakes drops buffers too, so it gets three tries.
@@ -1195,16 +1201,19 @@ for sharp in false true; do
 done
 chk "Keep Windows Sharp: a window saved on its own is as the effect draws it" "same" \
   "$(val "const d = rwcTest.difference('window-true', 'window-false'); d < 1 ? 'same' : 'differs by ' + d")"
-# Maximizing switches the effect off and on; it must not build its shader again each time, which Cogl warns of.
-for _ in $(seq 60); do
+# Maximizing switches the effect off and on; it must not make a new snippet each time, as Cogl builds a program for it.
+ev "const {Snippet} = imports.gi.Cogl;
+    const make = Snippet.new;
+    globalThis.rwcSnippets = 0;
+    Snippet.new = (...args) => { rwcSnippets++; return make(...args); }; 0" >/dev/null
+for _ in $(seq 10); do
   ev "rwcTest.maximize(($pattern).metaWindow); 0" >/dev/null
   wait_for false "$sharp_on" >/dev/null
   ev "rwcTest.unmaximize(($pattern).metaWindow); 0" >/dev/null
   wait_for true "$sharp_on" >/dev/null
   sleep 0.1
 done
-chk "Keep Windows Sharp: switching it off and on builds no new shaders" "0" \
-  "$(grep -c 'Over 50 separate' $ROOT/log/shell.log)"
+chk "Keep Windows Sharp: switching it off and on builds no new shaders" "0" "$(val "''+rwcSnippets")"
 # GJS keeps each buffer a paint replaces until it collects, so a resize must not replace the window's buffer at
 # every size: only at its first, as any single size change does, and when the window outgrows it.
 ev "const win = ($pattern).metaWindow;
@@ -1243,13 +1252,16 @@ sleep 0.5
 chk "Keep Windows Sharp: a window keeps its buffers when it's bent" "still|true" \
   "$bent|$(val "''+$sharp_effect._buffers.includes(rwcKept)")"
 # As for a window too large for the GPU's textures.
+measure "rwcTest.keep('fits', rwcTest.insideOf($pattern))" "global.stage.width, global.stage.height" >/dev/null
 ev "const s = $sharp_effect;
     s._place = () => { throw new imports.gi.Gio.IOErrorEnum({code: 0, message: 'too large'}); };
     s._release();
     s.queue_repaint(); 0" >/dev/null
 sleep 0.5
-chk "Keep Windows Sharp: a window without room for its buffer is still drawn" "0|true" \
-  "$(val "const s = $sharp_effect; const r = s._buffers.length + '|' + (s._moving === null);
+measure "rwcTest.keep('too-large', rwcTest.insideOf($pattern))" "global.stage.width, global.stage.height" >/dev/null
+chk "Keep Windows Sharp: a window without room for its buffer is still drawn" "0|same" \
+  "$(val "const s = $sharp_effect, d = rwcTest.difference('too-large', 'fits');
+     const r = s._buffers.length + '|' + (d < 0.5 ? 'same' : 'differs by ' + d);
      delete s._place; s.queue_repaint(); r")"
 sleep 0.5
 # Updating a uniform on the disabled plain effect must not mark Keep Windows Sharp dirty.
