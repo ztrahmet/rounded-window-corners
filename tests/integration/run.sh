@@ -216,10 +216,8 @@ ev "const {Clutter, GObject} = imports.gi;
       vfunc_deform_vertex(width, height, vertex) { vertex.x += 50; }
       vfunc_modify_paint_volume() { return false; }
     });
-    const id = global.window_manager.connect('unminimize', (wm, actor) => {
-      global.window_manager.disconnect(id);
-      actor.add_effect_with_name('bend', new Bend());
-    });
+    globalThis.rwcLamp = global.window_manager.connect('unminimize', (wm, actor) =>
+      actor.add_effect_with_name('bend', new Bend()));
     $wl.metaWindow.minimize(); 0" >/dev/null
 wait_for false "''+$wl.visible" >/dev/null
 ev "$wl.metaWindow.unminimize(); 0" >/dev/null
@@ -239,15 +237,19 @@ grown="rwcTest.tracker()._windows.get($wl)._effect._uniforms.get('shadowShape0')
 roomy="(() => { const a=rwcTest.tracker()._windows.get($wl)._effect.get_actor();
   return a.get_paint_volume().get_width() > a.width; })()"
 # Compiz's magic lamp aims by the window's size, so with room for a shadow it misses the icon (#62).
-chk "minimizing, a window with a larger shadow is still bent at its own size" "20|true|false" \
+chk "restored, a window with a larger shadow is still bent at its own size" "20|true|false" \
   "$(wait_for '20|true|false' "$grown+'|'+$roomy")"
-ev "$wl.remove_effect_by_name('bend'); rwcTest.bend($wl); 0" >/dev/null
-chk "dragged, it has room for that shadow" "20|true|true" "$(wait_for '20|true|true' "$grown+'|'+$roomy")"
+ev "rwcTest.bend($wl); 0" >/dev/null
+chk "also when it's dragged before that ends" "20|true|false" "$(wait_for '20|true|false' "$grown+'|'+$roomy")"
+ev "$wl.remove_effect_by_name('bend'); 0" >/dev/null
+chk "and then it has room for that shadow" "20|true|true" "$(wait_for '20|true|true' "$grown+'|'+$roomy")"
 ev "$wl.metaWindow.minimize(); 0" >/dev/null
 wait_for false "''+$wl.visible" >/dev/null
+chk "minimized by the Shell while bent, it keeps it" "false" \
+  "$(val "''+rwcTest.tracker()._windows.get($wl)._minimizing")"
 ev "$wl.metaWindow.unminimize(); 0" >/dev/null
-chk "minimized before that ends, it's bent at its own size again" "20|true|false" \
-  "$(wait_for '20|true|false' "$grown+'|'+$roomy")"
+chk "but not when another effect restores it" "20|true|false" "$(wait_for '20|true|false' "$grown+'|'+$roomy")"
+ev "global.window_manager.disconnect(rwcLamp); $wl.remove_effect_by_name('bend'); 0" >/dev/null
 rm $ROOT/config/gtk-4.0/gtk.css
 ev "$wl.remove_effect_by_name('still'); 0" >/dev/null
 chk "and ours are back before the window's other effects after it" \
