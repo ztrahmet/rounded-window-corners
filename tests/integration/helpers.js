@@ -191,6 +191,20 @@ const rwcTest = {
         return pixel(Math.round((f.x + f.width / 2) * s), Math.round((f.y + f.height / 2) * s)).join();
     },
 
+    // Six pixels across the window's left edge, from where mutter puts the window's picture on the monitor.
+    leftEdge(actor) {
+        const pixel = rwcTest.pixels();
+        if (typeof pixel === 'string')
+            return pixel;
+
+        const s = rwcTest.shotScale;
+        const f = actor.metaWindow.get_frame_rect();
+        const b = actor.metaWindow.get_buffer_rect();
+        const x = Math.round(b.x * s) + Math.floor((f.x - b.x) * s);
+        const y = Math.round((f.y + f.height / 2) * s);
+        return Array.from({length: 6}, (_, i) => pixel(x - 3 + i, y)).join();
+    },
+
     // How much the shadow darkens the background 1 to 12 px left of the window.
     shadowShowing(actor) {
         const pixel = rwcTest.pixels();

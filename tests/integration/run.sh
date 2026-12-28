@@ -901,16 +901,22 @@ chk "a window with a wide hidden border is drawn whole when its app draws" "1" \
   "$(val "const a=$wl; let n=0; a.queue_redraw=()=>{n++;}; a.emit('damaged'); delete a.queue_redraw; ''+n")"
 eset border-width 1
 
-# At fractional scales the app's border must stay hidden at every position (#10).
+# At fractional scales the app's border must stay hidden at every position (#10), and the window's edge look the same,
+# as mutter moves a Wayland window's picture onto whole pixels. The others are hidden, as they would show beside it.
 monitor_scale="''+global.display.get_monitor_scale(0)"
 smear="''+rwcTest.effect($wl)._smear"
+ev "const b=$wl; for (const a of global.get_window_actors()) if (a !== b) a.metaWindow.minimize(); 0" >/dev/null
 for sharp in false true; do
   eset sharp-windows $sharp
   mode=$([ $sharp = true ] && echo ' with Keep Windows Sharp')
   for scale in 1.25 1.5; do
     ev "rwcTest.setScale($scale); 0" >/dev/null
     wait_for $scale "$monitor_scale" >/dev/null
+    # Half a second after a resize, how much of the border is hidden is set. Mutter moves the picture with the window.
+    ev "($wl).metaWindow.move_resize_frame(true, 44, 40, 400, 300); 0" >/dev/null
+    sleep 1
     worst=0
+    edges=
     for x in 40 41 42 43; do
       ev "const w = ($wl).metaWindow; w.move_resize_frame(true, $x, 40, 400, 300);
           w.activate(global.get_current_time()); 0" >/dev/null
@@ -919,6 +925,7 @@ for sharp in false true; do
       shown=$(measure "rwcTest.borderShowing($wl)")
       [ "$shown" = unsupported ] && break
       worst=$(awk -v a=$worst -v b=$shown 'BEGIN { print (b > a) ? b : a }')
+      edges="$edges[$(val "rwcTest.leftEdge($wl)")],"
     done
     if [ $sharp = false ]; then
       chk "at $scale: smear handling is on and the bounds match" "1|ok" \
@@ -928,15 +935,20 @@ for sharp in false true; do
         "$(val "''+$wl.get_effect('rounded-window-corners-sharp').enabled+'|'+(rwcTest.boundsError($wl) || 'ok')")"
     fi
     if [ "$shown" = unsupported ]; then
-      echo "  SKIP  at $scale$mode: the app's border stays hidden (needs --privileged)"
+      echo "  SKIP  at $scale$mode: the app's border stays hidden and its edge the same (needs --privileged)"
     elif [ "$colors" != ok ]; then
       echo "  SKIP  at $scale$mode: the app's border stays hidden (the capture shows the window's blue as $colors)"
     else
       chk "at $scale$mode: the app's border stays hidden at every position" "ok" \
         "$(awk -v w=$worst 'BEGIN { print (w < 0.05) ? "ok" : "showing " w }')"
     fi
+    [ "$shown" = unsupported ] || chk "at $scale$mode: the window's edge looks the same at every position" "same" \
+      "$(val "const [first, ...others] = [$edges];
+         const d = Math.max(...others.flatMap(edge => edge.map((v, i) => Math.abs(v - first[i]))));
+         d < 8 ? 'same' : 'differs by ' + d")"
   done
 done
+ev "global.get_window_actors().forEach(a => a.metaWindow.unminimize()); 0" >/dev/null
 eset sharp-windows false
 ev "rwcTest.setScale(1); 0" >/dev/null
 wait_for 1 "$monitor_scale" >/dev/null
