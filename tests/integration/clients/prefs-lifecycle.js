@@ -147,8 +147,11 @@ async function pickWindow() {
     await until(() => pick.get_mapped());
     pick.activate();
     const waiting = pick.sensitive;
-    // As Escape does.
-    await evalInShell(`Main.extensionManager.lookup('${metadata.uuid}').stateObj._picker._inspector._close()`);
+    await evalInShell(`const {Clutter} = imports.gi;
+        const keyboard = global.stage.context.get_backend().get_default_seat()
+            .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+        for (const state of [Clutter.KeyState.PRESSED, Clutter.KeyState.RELEASED])
+            keyboard.notify_keyval(imports.gi.GLib.get_monotonic_time(), Clutter.KEY_Escape, state);`);
     await until(() => pick.sensitive);
     win.visible_dialog.close();
     await until(() => !pick.get_mapped());

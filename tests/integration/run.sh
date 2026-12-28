@@ -640,7 +640,8 @@ pick() {
     --object-path /io/github/ztrahmet/RoundedWindowCorners \
     --method io.github.ztrahmet.RoundedWindowCorners.PickWindow > $ROOT/picked 2>&1 &
   PICK=$!
-  wait_for true "''+!!global.stage.get_grab_actor()" >/dev/null
+  # Its cover takes a frame to span the screen.
+  wait_for true "''+(global.stage.get_grab_actor()?.width === global.stage.width)" >/dev/null
 }
 # The pointer starts in the hot corner, which would hold it back or open the overview.
 gset set org.gnome.desktop.interface enable-hot-corners false
@@ -649,13 +650,15 @@ ev "$wl.metaWindow.activate(global.get_current_time()); const {Clutter, GLib} = 
     globalThis.rwcAt = global.get_pointer();
     globalThis.rwcPointer = global.stage.context.get_backend().get_default_seat()
       .create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
-    globalThis.rwcMove = (x, y) => rwcPointer.notify_absolute_motion(GLib.get_monotonic_time(), x, y); 0" >/dev/null
+    globalThis.rwcTouch = global.stage.context.get_backend().get_default_seat()
+      .create_virtual_device(Clutter.InputDeviceType.TOUCHSCREEN_DEVICE);
+    globalThis.rwcMove = (x, y) => rwcPointer.notify_absolute_motion(GLib.get_monotonic_time(), x, y);
+    const r = $wl.metaWindow.get_frame_rect();
+    globalThis.rwcMiddle = [r.x + r.width / 2, r.y + r.height / 2];
+    rwcMove(...rwcMiddle); 0" >/dev/null
+# The pointer may already be over the window, and not move before the click.
+sleep 0.5
 pick
-chk "the Shell's picker doesn't show its text for debugging" "0" \
-  "$(val "''+Main.extensionManager.lookup('$UUID').stateObj._picker._inspector.opacity")"
-# The Shell's picker has a label mid-screen, over the window, which must not be picked.
-ev "const r=$wl.metaWindow.get_frame_rect(); rwcMove(r.x + r.width / 2, r.y + r.height / 2); 0" >/dev/null
-wait_for true "''+!!Main.extensionManager.lookup('$UUID').stateObj._picker?._inspector?._target" >/dev/null
 for state in PRESSED RELEASED; do
   ev "rwcPointer.notify_button(imports.gi.GLib.get_monotonic_time(), imports.gi.Clutter.BUTTON_PRIMARY,
         imports.gi.Clutter.ButtonState.$state); 0" >/dev/null
@@ -663,6 +666,12 @@ done
 wait $PICK
 chk "the preferences get the class and title of the window that is clicked" "('$WL_CLASS', 'rwc')" \
   "$(cat $ROOT/picked)"
+pick
+ev "rwcTouch.notify_touch_down(imports.gi.GLib.get_monotonic_time(), 0, ...rwcMiddle); 0" >/dev/null
+ev "rwcTouch.notify_touch_up(imports.gi.GLib.get_monotonic_time(), 0); 0" >/dev/null
+wait $PICK
+chk "or of the one that is tapped, and the screen is free again" "('$WL_CLASS', 'rwc')|false" \
+  "$(cat $ROOT/picked)|$(val "''+!!global.stage.get_grab_actor()")"
 pick
 FIRST=$PICK
 pick
