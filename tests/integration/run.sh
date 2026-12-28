@@ -234,10 +234,22 @@ chk "an effect that bends the window bends the finished one" \
   "earlier-dimmer,bend|$ours|true" "$(wait_for "earlier-dimmer,bend|$ours|true" "$order+'|'+$mapped")"
 mkdir -p $ROOT/config/gtk-4.0
 printf 'window { box-shadow: 0 0 40px 20px red; }\n' > $ROOT/config/gtk-4.0/gtk.css
-chk "a shadow that grows meanwhile gets its room" "20|true" "$(wait_for '20|true' \
-  "rwcTest.tracker()._windows.get($wl)._effect._uniforms.get('shadowShape0')[3]+'|'+$mapped")"
+# Whether the window is drawn with room around it for the shadow.
+grown="rwcTest.tracker()._windows.get($wl)._effect._uniforms.get('shadowShape0')[3]+'|'+$mapped"
+roomy="(() => { const a=rwcTest.tracker()._windows.get($wl)._effect.get_actor();
+  return a.get_paint_volume().get_width() > a.width; })()"
+# Compiz's magic lamp aims by the window's size, so with room for a shadow it misses the icon (#62).
+chk "minimizing, a window with a larger shadow is still bent at its own size" "20|true|false" \
+  "$(wait_for '20|true|false' "$grown+'|'+$roomy")"
+ev "$wl.remove_effect_by_name('bend'); rwcTest.bend($wl); 0" >/dev/null
+chk "dragged, it has room for that shadow" "20|true|true" "$(wait_for '20|true|true' "$grown+'|'+$roomy")"
+ev "$wl.metaWindow.minimize(); 0" >/dev/null
+wait_for false "''+$wl.visible" >/dev/null
+ev "$wl.metaWindow.unminimize(); 0" >/dev/null
+chk "minimized before that ends, it's bent at its own size again" "20|true|false" \
+  "$(wait_for '20|true|false' "$grown+'|'+$roomy")"
 rm $ROOT/config/gtk-4.0/gtk.css
-ev "$wl.remove_effect_by_name('bend'); 0" >/dev/null
+ev "$wl.remove_effect_by_name('still'); 0" >/dev/null
 chk "and ours are back before the window's other effects after it" \
   "$ours,earlier-dimmer||true" "$(wait_for "$ours,earlier-dimmer||true" "$order+'|'+$mapped")"
 ev "$wl.remove_effect_by_name('earlier-dimmer'); 0" >/dev/null
