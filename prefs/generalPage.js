@@ -7,6 +7,7 @@
  */
 
 import Adw from 'gi://Adw';
+import Gdk from 'gi://Gdk';
 import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk';
@@ -14,6 +15,13 @@ import Gtk from 'gi://Gtk';
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {addStyleGroups} from './styleGroups.js';
+
+// An option of the row above it, shown as a part of that row.
+const CSS = `
+.rwc-has-option { border-bottom: none; }
+.rwc-option > box.header { min-height: 0; margin-bottom: 6px; }
+.rwc-option > box.header > box.title { margin-top: 0; margin-bottom: 0; }
+`;
 
 export const GeneralPage = GObject.registerClass(
 class GeneralPage extends Adw.PreferencesPage {
@@ -37,14 +45,20 @@ class GeneralPage extends Adw.PreferencesPage {
             _('Not all of them round their own windows')));
         windows.add(switchRow('round-maximized', _('Round Maximized and Tiled Windows'),
             _('Without a shadow, as in libadwaita; fullscreen stays square')));
-        windows.add(switchRow('round-overview', _('Round Overview Windows'),
-            _('Off, the overview shows them as their apps draw them')));
+        const css = new Gtk.CssProvider();
+        css.load_from_string(CSS);
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css,
+            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
+        const overview = switchRow('round-overview', _('Round Overview Windows'),
+            _('Off, the overview shows them as their apps draw them'));
+        overview.add_css_class('rwc-has-option');
+        windows.add(overview);
         const check = new Gtk.CheckButton({valign: Gtk.Align.CENTER});
         settings.bind('round-overview-maximized', check, 'active', Gio.SettingsBindFlags.DEFAULT);
         const included = new Adw.ActionRow({
-            title: _('Include Maximized and Tiled Windows'),
-            subtitle: _('Even if they are square elsewhere'),
+            title: _('Include maximized and tiled windows'),
             activatable_widget: check,
+            css_classes: ['rwc-option'],
         });
         included.add_prefix(check);
         settings.bind('round-overview', included, 'sensitive', Gio.SettingsBindFlags.GET);

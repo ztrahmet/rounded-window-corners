@@ -565,7 +565,7 @@ ev "rwcTest.maximize($wl.metaWindow); 0" >/dev/null
 wait_for false "$(rounded "$wl")" >/dev/null
 eset round-overview-maximized true
 overview show true
-chk "settings: Include Maximized and Tiled Windows rounds a maximized window in the overview" "true|15|1|" \
+chk "settings: Include maximized and tiled windows rounds a maximized window in the overview" "true|15|1|" \
   "$(val "$(rounded "$wl")+'|'+$look")"
 overview hide false
 chk "settings: and leaves it square on the desktop" "false" "$(val "$(rounded "$wl")")"
