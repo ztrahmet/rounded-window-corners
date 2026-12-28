@@ -25,7 +25,7 @@ LibreOffice (GTK 3) and Chromium are rounded by this extension to match it.
   libadwaita window, so light, dark and high contrast follow on their own.
 - **Follows your gtk.css.** Change the window radius or outline in
   `~/.config/gtk-4.0/gtk.css` and every window follows, live. Your GTK theme is ignored,
-  as libadwaita ignores it.
+  as libadwaita ignores it, unless `GTK_THEME` sets it for both.
 - **Settings only if you want them.** Choose which apps are rounded, round maximized and
   tiled windows, and give an app or a whole toolkit a style of its own. See
   [Customization](docs/customization.md).
