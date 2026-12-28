@@ -1536,16 +1536,9 @@ chk "opening the preferences leaves the stored values alone" "'#ffffff'|'red'|{'
 gset --schemadir $EXT/schemas reset-recursively $SCHEMA
 ev "$prefs.metaWindow.delete(global.get_current_time()); 0" >/dev/null
 need false "''+!!($prefs)" "the preferences did not close"
-gs_res=$(for f in /usr/share/gnome-shell/org.gnome.Shell.Extensions.src.gresource \
-  /nix/store/*gnome-shell-[45][0189]*/share/gnome-shell/org.gnome.Shell.Extensions.src.gresource; do
-  [ -f "$f" ] && { printf '%s' "$f"; break; }
-done)
-shew_dir=$(for d in "${gs_res%/share/gnome-shell/*}"/lib*/gnome-shell/girepository-1.0; do
-  [ -d "$d" ] && { printf '%s' "$d"; break; }
-done)
 used=$(WAYLAND_DISPLAY=rwc-ci DBUS_SESSION_BUS_ADDRESS=$BUS \
-  GI_TYPELIB_PATH="$shew_dir${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}" \
-  timeout 60 gjs -m "$HERE/clients/prefs-lifecycle.js" "$EXT" "$gs_res" 2>/dev/null)
+  GI_TYPELIB_PATH=/usr/lib64/gnome-shell/girepository-1.0 timeout 60 gjs -m "$HERE/clients/prefs-lifecycle.js" "$EXT" \
+  /usr/share/gnome-shell/org.gnome.Shell.Extensions.src.gresource 2>/dev/null)
 chk "the preferences change and remove a style, and disconnect every settings handler when closed" \
   'true, 0 popped; {"border-method":"off","custom-style":true,"corner-radius":20}, chromium removed, 0 closed' \
   "$(sed -n 1p <<< "$used")"
