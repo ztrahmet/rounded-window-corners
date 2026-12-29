@@ -9,7 +9,7 @@ msgstr ""
 "Project-Id-Version: rounded-window-corners\n"
 "Report-Msgid-Bugs-To: https://github.com/ztrahmet/rounded-window-corners/"
 "issues\n"
-"POT-Creation-Date: 2026-12-28 01:23+0300\n"
+"POT-Creation-Date: 2026-12-28 05:15+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -180,15 +180,15 @@ msgid "Without a shadow, as in libadwaita; fullscreen stays square"
 msgstr ""
 
 #: prefs/generalPage.js
-msgid "Include maximized and tiled windows"
-msgstr ""
-
-#: prefs/generalPage.js
 msgid "Round Overview Windows"
 msgstr ""
 
 #: prefs/generalPage.js
 msgid "Off, the overview shows them as their apps draw them"
+msgstr ""
+
+#: prefs/generalPage.js
+msgid "Include maximized and tiled windows"
 msgstr ""
 
 #: prefs/generalPage.js
