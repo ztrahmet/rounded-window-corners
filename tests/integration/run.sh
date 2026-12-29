@@ -1135,6 +1135,26 @@ chk "Keep Windows Sharp: a window shown at six sizes goes idle" "idle" \
   "$(val "global.stage.disconnect(rwcHook); rwcClones.forEach(c => c.destroy());
      rwcFrames < 10 ? 'idle' : rwcFrames + ' frames in 2 s'")"
 chk "Keep Windows Sharp: and is drawn at each of them" "5" "$drawn"
+# With no other buffer left, its smallest size on screen and one off screen share the buffer for moving windows (#59).
+clone_pattern 0.5,0.4,0.3,0.25
+ev "const {Clutter} = imports.gi;
+    globalThis.rwcTimeline = new Clutter.Timeline({duration: 1000, repeat_count: -1, actor: global.stage});
+    rwcTimeline.connect('new-frame', () => $pattern.queue_redraw());
+    rwcTimeline.start(); 0" >/dev/null
+sleep 1
+ev "const {Clutter} = imports.gi;
+    const box = new Clutter.Actor({x: 1300, y: 900, offscreen_redirect: Clutter.OffscreenRedirect.ALWAYS});
+    box.add_child(new Clutter.Clone({source: $pattern, scale_x: 0.05, scale_y: 0.05}));
+    Main.layoutManager.uiGroup.add_child(box);
+    rwcClones.push(box); 0" >/dev/null
+sleep 1
+# Near the bottom right of the smallest on screen, whose stripes are gray and the desktop blue.
+shown=$(measure "const {x, y, width, height} = rwcClones[3], pixel = rwcTest.pixels();
+    const whole = ([r, , b]) => Math.abs(r - b) < 32;
+    typeof pixel === 'string' ? pixel : ''+whole(pixel(Math.round(x + width * 0.2), Math.round(y + height * 0.2)))" \
+  "global.stage.width, global.stage.height")
+ev "rwcTimeline.stop(); rwcClones.forEach(c => c.destroy()); 0" >/dev/null
+chk "Keep Windows Sharp: a window also painted off screen is whole on screen" "true" "$shown"
 # Shown at three sizes and left idle, it keeps a buffer for each, and draws the next repaint from them. Frames
 # aren't counted, as the top bar's clock and the apps draw their own. A frame that stalls for 100 ms while the window
 # wakes drops buffers too, so it gets three tries.
