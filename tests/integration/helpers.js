@@ -39,6 +39,16 @@ const rwcTest = {
             !(win.maximizedHorizontally && win.maximizedVertically) && !win.fullscreen;
     },
 
+    // What decides whether a window is rounded, for when a check fails.
+    state(actor) {
+        const win = actor.metaWindow;
+        const windows = rwcTest.tracker()._windows;
+        const picture = actor.get_texture()?.get_preferred_size().slice(1).join('x');
+        return `${win.get_title()} on ${rwcTest.isX11(actor) ? 'X11' : 'Wayland'}: type ${win.get_window_type()}, ` +
+            `maximized ${win.maximizedHorizontally}/${win.maximizedVertically}, picture ${picture}, ` +
+            `tracked ${windows.has(actor)}, toolkit ${windows.get(actor)?._toolkit}`;
+    },
+
     // Every top-left radius the effects were given.
     radii: [],
 
@@ -378,7 +388,7 @@ const rwcTest = {
                 if (rwcTest.rounded(actor))
                     problems.push(`${name} should not be rounded`);
             } else if (!rwcTest.rounded(actor)) {
-                problems.push(`${name} is not rounded`);
+                problems.push(`${name} is not rounded (${rwcTest.state(actor)})`);
             } else if (rwcTest.roomError(actor)) {
                 problems.push(`${name} ${rwcTest.roomError(actor)}`);
             } else {

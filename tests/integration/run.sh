@@ -6,6 +6,8 @@ EXT_SRC=${EXT_SRC:-/src}
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=/tmp/rwc
 PASS=0; FAIL=0
+# What the test windows print.
+CLIENTS=$ROOT/log/clients.log
 
 rm -rf $ROOT; mkdir -p $ROOT/{config,cache,data/gnome-shell/extensions,log}
 # Installing an extension compiles its settings schemas, which neither the source nor the package has.
@@ -73,7 +75,11 @@ wait_for() {
 need() {
   local got
   got=$(wait_for "$1" "$2")
-  [ "$got" = "$1" ] || { echo "FATAL: $3 (want '$1' got '$got')"; exit 1; }
+  [ "$got" = "$1" ] && return
+  echo "FATAL: $3 (want '$1' got '$got')"
+  echo "  windows: $(val "global.get_window_actors().map(rwcTest.state).join('; ')")"
+  tail -n 20 $CLIENTS $ROOT/log/shell.log
+  exit 1
 }
 # Captures the screen, or the given width and height of it, and prints the measure a JS expression takes of it, or why
 # there is none.
@@ -117,12 +123,12 @@ chk "extension enables cleanly" "1|none" \
 ev "globalThis.rwcHook = global.display.connect('window-created', () => rwcTest.tracker()._syncAll()); 0" >/dev/null
 
 CLIENT=/tests/integration/clients/bordered-gtk3.js
-open_wl() { WAYLAND_DISPLAY=rwc-ci GDK_BACKEND=wayland gjs $CLIENT >/dev/null 2>&1 & }
+open_wl() { WAYLAND_DISPLAY=rwc-ci GDK_BACKEND=wayland gjs $CLIENT >> $CLIENTS 2>&1 & }
 open_wl
-WAYLAND_DISPLAY=rwc-ci GDK_BACKEND=wayland adwaita-1-demo >/dev/null 2>&1 &
+WAYLAND_DISPLAY=rwc-ci GDK_BACKEND=wayland adwaita-1-demo >> $CLIENTS 2>&1 &
 XDISPLAY=$(grep -oE 'public X11 display :[0-9]+' $ROOT/log/shell.log | tail -1 | grep -oE ':[0-9]+')
 XAUTH=$(ls -t /run/user/1000/.mutter-Xwaylandauth.* 2>/dev/null | head -1)
-open_x11() { DISPLAY=$XDISPLAY XAUTHORITY=$XAUTH GDK_BACKEND=x11 gjs $CLIENT >/dev/null 2>&1 & }
+open_x11() { DISPLAY=$XDISPLAY XAUTHORITY=$XAUTH GDK_BACKEND=x11 gjs $CLIENT >> $CLIENTS 2>&1 & }
 open_x11
 need 3 "$windows" "the test windows did not open"
 ev 'global.display.disconnect(rwcHook); Main.overview.hide(); 0' >/dev/null
@@ -152,8 +158,8 @@ ev "globalThis.rwcPopups = [];
       rwcPopups.push(\`\${w.get_window_type() === Meta.WindowType.NORMAL}/\${
         rwcTest.tracker()._windows.has(w.get_compositor_private())}\`)); 0" >/dev/null
 POPOVER=/tests/integration/clients/popover-gtk4.js
-WAYLAND_DISPLAY=rwc-ci GDK_BACKEND=wayland gjs $POPOVER >/dev/null 2>&1 &
-DISPLAY=$XDISPLAY XAUTHORITY=$XAUTH GDK_BACKEND=x11 gjs $POPOVER >/dev/null 2>&1 &
+WAYLAND_DISPLAY=rwc-ci GDK_BACKEND=wayland gjs $POPOVER >> $CLIENTS 2>&1 &
+DISPLAY=$XDISPLAY XAUTHORITY=$XAUTH GDK_BACKEND=x11 gjs $POPOVER >> $CLIENTS 2>&1 &
 wait_for 7 "$windows" >/dev/null
 # Each entry is normal/tracked.
 chk "windows are tracked, their popups are not" "false/false,false/false,true/true,true/true" \
@@ -296,7 +302,7 @@ ev "const {Clutter, Cogl, GObject, Shell} = imports.gi;
       };
       return true;
     }; 0" >/dev/null
-WAYLAND_DISPLAY=rwc-ci GDK_BACKEND=wayland gjs $CLIENT >/dev/null 2>&1 &
+WAYLAND_DISPLAY=rwc-ci GDK_BACKEND=wayland gjs $CLIENT >> $CLIENTS 2>&1 &
 ANIMATED=$!
 animated="(a => a ? [a, ...a.get_children()].map(a => a.get_effects().map(e=>e.get_name()).join()).join('|') : '')(
   rwcTest.animated)"
@@ -721,7 +727,7 @@ wait_for true,true,false "$states" >/dev/null
 # A Wine app is told by Wine's ntdll.so, before the toolkits it may load too: here a copy of zlib named like it.
 mkdir -p $ROOT/wine/x86_64-unix
 cp "$(ldconfig -p | awk '/libz\.so\.1 /{print $NF; exit}')" $ROOT/wine/x86_64-unix/ntdll.so
-LD_PRELOAD=$ROOT/wine/x86_64-unix/ntdll.so WAYLAND_DISPLAY=rwc-ci GDK_BACKEND=wayland gjs $CLIENT >/dev/null 2>&1 &
+LD_PRELOAD=$ROOT/wine/x86_64-unix/ntdll.so WAYLAND_DISPLAY=rwc-ci GDK_BACKEND=wayland gjs $CLIENT >> $CLIENTS 2>&1 &
 wine="global.get_window_actors().find(a=>a.metaWindow.get_pid()===$!)"
 need true "!!($wine)" "the Wine window did not open"
 eset blocklist-toolkits "['wine']"
@@ -760,7 +766,7 @@ eset blocklist "[]"
 # The Shell gives a dialog from another process, like the file chooser portal's, and that dialog's own dialog the app
 # they are over; their own app's settings apply.
 FOREIGN=/tests/integration/clients/foreign-dialog-gtk3.js
-DISPLAY=$XDISPLAY XAUTHORITY=$XAUTH GDK_BACKEND=x11 gjs $FOREIGN $XID >/dev/null 2>&1 &
+DISPLAY=$XDISPLAY XAUTHORITY=$XAUTH GDK_BACKEND=x11 gjs $FOREIGN $XID >> $CLIENTS 2>&1 &
 foreign='global.get_window_actors().find(a=>a.metaWindow.get_title()==="rwc-foreign")'
 sub='global.get_window_actors().find(a=>a.metaWindow.get_title()==="rwc-foreign-sub")'
 # The apps the Shell gives the dialog and its own dialog, once both are over the X11 window.
@@ -793,7 +799,7 @@ chk "settings: a foreign dialog matched by its WM class instance follows its own
 eset blocklist "[]"
 ev "($foreign).metaWindow.delete(global.get_current_time()); 0" >/dev/null
 need 3 "$windows" "the foreign dialog did not close"
-DISPLAY=$XDISPLAY XAUTHORITY=$XAUTH GDK_BACKEND=x11 gjs $FOREIGN $XID gtk-app-id >/dev/null 2>&1 &
+DISPLAY=$XDISPLAY XAUTHORITY=$XAUTH GDK_BACKEND=x11 gjs $FOREIGN $XID gtk-app-id >> $CLIENTS 2>&1 &
 need "$X11_APP,$X11_APP" "$dialog_apps" \
   "the Shell did not give the GTK application ID foreign dialog the X11 window's app"
 eset blocklist "['org.gnome.Settings.desktop']"
@@ -1101,7 +1107,7 @@ need "1|1920" "$monitor_scale+'|'+global.stage.width" "the monitor did not chang
 
 # Clutter draws a window through a buffer at the next whole scale, which resamples it at fractional scales (#20), and
 # samples that buffer unfiltered in the overview (#2); with Keep Windows Sharp it's drawn as without the extension.
-WAYLAND_DISPLAY=rwc-ci GDK_BACKEND=wayland gjs /tests/integration/clients/pattern-gtk4.js >/dev/null 2>&1 &
+WAYLAND_DISPLAY=rwc-ci GDK_BACKEND=wayland gjs /tests/integration/clients/pattern-gtk4.js >> $CLIENTS 2>&1 &
 pattern='global.get_window_actors().find(a=>a.metaWindow.get_title()==="rwc-pattern")'
 need true "$(rounded "$pattern")" "the pattern window did not open"
 sharp_on="''+!!($pattern.get_effect('rounded-window-corners-sharp')?.enabled)"
@@ -1459,8 +1465,8 @@ ev "($pattern).metaWindow.delete(global.get_current_time()); 0" >/dev/null
 need false "''+!!($pattern)" "the pattern window did not close"
 
 # Windows that leave no room of their own still get the whole shadow (#14), and on X11 only ours.
-RWC_BARE=1 WAYLAND_DISPLAY=rwc-ci GDK_BACKEND=wayland gjs $CLIENT >/dev/null 2>&1 &
-RWC_BARE=1 DISPLAY=$XDISPLAY XAUTHORITY=$XAUTH GDK_BACKEND=x11 gjs $CLIENT >/dev/null 2>&1 &
+RWC_BARE=1 WAYLAND_DISPLAY=rwc-ci GDK_BACKEND=wayland gjs $CLIENT >> $CLIENTS 2>&1 &
+RWC_BARE=1 DISPLAY=$XDISPLAY XAUTHORITY=$XAUTH GDK_BACKEND=x11 gjs $CLIENT >> $CLIENTS 2>&1 &
 bare='global.get_window_actors().filter(a=>a.metaWindow.get_title()==="rwc-bare")'
 bare_wl="$bare.find(a=>!rwcTest.isX11(a))"
 bare_x11="$bare.find(a=>rwcTest.isX11(a))"
@@ -1518,8 +1524,8 @@ x.XCloseDisplay(d)' "$(val "($bare_x11).metaWindow.get_description().split(' ')[
   # An app that draws its own corners and shadow in a clear margin, without saying where its frame is, is left as it
   # draws itself.
   SELF_DRAWN=/tests/integration/clients/self-drawn-gtk3.js
-  WAYLAND_DISPLAY=rwc-ci GDK_BACKEND=wayland gjs $SELF_DRAWN >/dev/null 2>&1 &
-  DISPLAY=$XDISPLAY XAUTHORITY=$XAUTH GDK_BACKEND=x11 gjs $SELF_DRAWN >/dev/null 2>&1 &
+  WAYLAND_DISPLAY=rwc-ci GDK_BACKEND=wayland gjs $SELF_DRAWN >> $CLIENTS 2>&1 &
+  DISPLAY=$XDISPLAY XAUTHORITY=$XAUTH GDK_BACKEND=x11 gjs $SELF_DRAWN >> $CLIENTS 2>&1 &
   drawn='global.get_window_actors().filter(a=>a.metaWindow.get_title()==="rwc-self-drawn")'
   need '2|true' "const ws=$drawn; ws.length+'|'+ws.every(a=>{const w=a.metaWindow;
      return rwcTest.rounded(a) && w.get_frame_rect().equal(w.get_buffer_rect());})" \
@@ -1562,7 +1568,7 @@ need 3 "$windows" "the bare windows did not close"
 
 # A window whose main buffer is 1x1, stretched by a viewport, must still show what it draws (#27).
 if command -v gst-launch-1.0 >/dev/null; then
-  WAYLAND_DISPLAY=rwc-ci gst-launch-1.0 videotestsrc pattern=red ! waylandsink >/dev/null 2>&1 &
+  WAYLAND_DISPLAY=rwc-ci gst-launch-1.0 videotestsrc pattern=red ! waylandsink >> $CLIENTS 2>&1 &
   video='global.get_window_actors().find(a=>/gst/i.test(a.metaWindow.get_wm_class()||""))'
   need true "''+!!($video)" "the video window did not open"
   ev "const w=($video).metaWindow; w.move_resize_frame(true, 60, 60, 320, 240);
