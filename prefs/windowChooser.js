@@ -19,6 +19,8 @@ import {parseWindowId, windowId} from '../lib/windowId.js';
 Gio._promisify(Gio.DBusConnection.prototype, 'call');
 
 /**
+ * Asks for a single window, to click or to name by its class and title.
+ *
  * @param {Gtk.Widget} parent
  * @param {string[]} exclude - Window IDs not to accept.
  * @param {function(string): void} chosen - Called with the window's ID.
