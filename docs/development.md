@@ -59,7 +59,7 @@ podman run --rm --privileged --user 0 -v "$PWD:/src:ro,z" -v "$PWD/tests:/tests:
     rwc-test /tests/integration/entrypoint.sh
 ```
 
-Without `--privileged`, the checks that read pixels are skipped.
+`--privileged` is for the screenshots that many checks read, as not every system allows them without it.
 
 CI runs the unit tests on every push. The integration tests run on every push that changes
 more than the docs and images, and weekly, to catch changes to libadwaita's window style.

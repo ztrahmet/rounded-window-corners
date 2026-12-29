@@ -4,7 +4,8 @@ const NAME = 'rounded-window-corners';
 
 const rwcTest = {
     tracker: () => Main.extensionManager.lookup(UUID).stateObj._tracker,
-    effect: actor => actor.get_effect(NAME),
+    // On the window's picture while another effect bends it.
+    effect: actor => [actor, ...actor.get_children()].map(a => a.get_effect(NAME)).find(Boolean),
     ours: actor => actor.get_effects().filter(e => e.get_name().startsWith(NAME)).length,
     rounded: actor => actor.get_effects().filter(e => e.get_name().startsWith(NAME) && e.enabled).length === 2,
     isX11: actor => actor.metaWindow.get_client_type() === Meta.WindowClientType.X11,
@@ -18,13 +19,18 @@ const rwcTest = {
         : win.maximize(Meta.MaximizeFlags.VERTICAL),
 
     // Adds an effect that bends a window, as Compiz's do, but moves nothing.
-    bend(actor) {
+    addStill(actor) {
         const {Clutter, GObject} = imports.gi;
         rwcTest.Still ??= GObject.registerClass(class Still extends Clutter.DeformEffect {
             vfunc_deform_vertex() {}
         });
         actor.add_effect_with_name('still', new rwcTest.Still());
-        rwcTest.tracker()._windows.get(actor).followAnimation();
+    },
+
+    // The same as the Shell resizes the window.
+    bend(actor) {
+        rwcTest.addStill(actor);
+        global.window_manager.emit('size-changed', actor);
     },
 
     shouldRound(actor) {
@@ -80,13 +86,14 @@ const rwcTest = {
             const appScale = Math.sqrt(buffer.get_width() * buffer.get_height() / (width * height));
             removal = effect._borderWidth + (appScale > 1 && appScale % 1 !== 0 ? 1 / appScale : 0);
         }
+        const host = effect.get_actor();
         const scales = actor.peek_stage_views().map(view => view.get_scale());
         const picture = actor.get_children().find(c => c.constructor.$gtype.name.startsWith('MetaSurface'));
         const want = {
-            texelScale: actor.get_resource_scale() * effect.unit,
+            texelScale: host.get_resource_scale() * effect.unit,
             smear: scales.length > 0 ? Number(Math.max(...scales) % 1 !== 0) : effect._smear,
             borderRemovalWidth: removal,
-            pictureOpacity: picture.opacity / 255,
+            pictureOpacity: host === picture ? 1 : picture.opacity / 255,
         };
         return Object.entries(want).filter(([name, value]) => effect._uniforms.get(name)[0] !== value)
             .map(([name, value]) => `${name} ${effect._uniforms.get(name)[0]} for ${value}`).join(', ');

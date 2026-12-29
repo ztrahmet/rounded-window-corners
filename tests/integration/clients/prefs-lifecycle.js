@@ -1,5 +1,4 @@
-// Uses the preferences, and prints a line for each: a style changed and removed, with the settings handlers left after
-// closing a subpage and the window; the focus and scroll position once an entry is removed; the button to pick windows.
+// Uses the preferences as a person would, and prints what happened, which run.sh checks.
 import Adw from 'gi://Adw?version=1';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -37,6 +36,7 @@ const ext = extensionManager.createExtensionObject({
 });
 
 const {default: Prefs} = await import(`file://${extDir}/prefs.js`);
+const {chooseApp} = await import(`file://${extDir}/prefs/appChooser.js`);
 const {chooseWindow} = await import(`file://${extDir}/prefs/windowChooser.js`);
 const prefs = new Prefs({...ext.metadata, dir: ext.dir, path: ext.path});
 ext.stateObj = prefs;
@@ -158,19 +158,30 @@ async function pickWindow() {
     return waiting ? 'not greyed out' : 'greyed out, then ready';
 }
 
+async function escapeAppChooser() {
+    chooseApp(win, [], () => {});
+    const dialog = win.visible_dialog;
+    await until(() => dialog.get_mapped());
+    // GTK's search entry sends this on Escape.
+    find(dialog, widget => widget instanceof Gtk.SearchEntry).emit('stop-search');
+    return win.visible_dialog === dialog ? 'still open' : 'closed';
+}
+
 async function run() {
     win.present();
     await until(() => win.get_mapped());
     const used = await useStyles();
     const focus = await removeEntry();
     const picked = await pickWindow();
-    // Closed while a subpage is shown.
+    const escaped = await escapeAppChooser();
+    // Closed while the subpage of a style that inherits everything is shown.
+    settings.set_value('toolkit-styles', new GLib.Variant('a{sa{sv}}', {gtk3: {}}));
     win.set_visible_page(mainPages.at(-1));
     await until(() => mainPages.at(-1).get_mapped());
     await openStyle();
     win.close();
     await until(() => !win.get_mapped());
-    print(`${used}, ${active.size} closed\n${focus}\n${picked}`);
+    print(`${used}, ${active.size} closed\n${focus}\n${picked}\n${escaped}\n${JSON.stringify(styles())}`);
 }
 
 const loop = new GLib.MainLoop(null, false);

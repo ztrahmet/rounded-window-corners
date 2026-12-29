@@ -117,8 +117,7 @@ function readState(window, classes) {
     };
 }
 
-// Given by the Shell, which knows of a change before others can read it. Portals may not be running yet at login, and
-// GTK would wait for them.
+// From the Shell, which knows of a change first. GTK would also wait for portals, which may not run yet at login.
 const [highContrast, accent] = ARGV;
 GLib.setenv('ADW_DEBUG_HIGH_CONTRAST', highContrast, true);
 GLib.setenv('ADW_DEBUG_ACCENT_COLOR', accent, true);

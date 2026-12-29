@@ -255,6 +255,29 @@ ev "$wl.remove_effect_by_name('still'); 0" >/dev/null
 chk "and ours are back before the window's other effects after it" \
   "$ours,earlier-dimmer||true" "$(wait_for "$ours,earlier-dimmer||true" "$order+'|'+$mapped")"
 ev "$wl.remove_effect_by_name('earlier-dimmer'); 0" >/dev/null
+# Wobbly windows start to bend one as it's maximized or dragged, before it changes.
+ev "globalThis.rwcWobble = global.window_manager.connect('size-change', (wm, actor) => rwcTest.addStill(actor)); 0" \
+  >/dev/null
+chk "one that bends it as it's maximized bends the finished one" "still|$ours" \
+  "$(val "rwcTest.maximize($wl.metaWindow); $order")"
+ev "global.window_manager.disconnect(rwcWobble); $wl.remove_effect_by_name('still'); 0" >/dev/null
+wait_for false "$(rounded "$wl")" >/dev/null
+ev "rwcTest.unmaximize($wl.metaWindow); 0" >/dev/null
+wait_for true "$(rounded "$wl")" >/dev/null
+sprite="backend.get_pointer_sprite(global.stage)"
+[ "$GNOME" = 48 ] && sprite="backend.get_default_seat().get_pointer(), null"
+chk "and so does one that bends it as it's dragged" "still|$ours" \
+  "$(val "const backend = global.stage.context.get_backend();
+     const id = global.display.connect('grab-op-begin', (d, win) => rwcTest.addStill(win.get_compositor_private()));
+     $wl.metaWindow.begin_grab_op(Meta.GrabOp.KEYBOARD_MOVING, $sprite, global.get_current_time(), null);
+     global.display.disconnect(id); $order")"
+ev "const {Clutter, GLib} = imports.gi;
+    globalThis.rwcKeyboard = global.stage.context.get_backend().get_default_seat()
+      .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+    for (const state of [Clutter.KeyState.PRESSED, Clutter.KeyState.RELEASED])
+      rwcKeyboard.notify_keyval(GLib.get_monotonic_time(), Clutter.KEY_Escape, state);
+    $wl.remove_effect_by_name('still'); 0" >/dev/null
+need false "''+global.display.is_grabbed()" "the drag did not end"
 # A shader that opens or closes a window, added in place of the Shell's own animation like Burn My Windows does, must
 # draw the finished window too.
 ev "const {Clutter, Cogl, GObject, Shell} = imports.gi;
@@ -278,7 +301,13 @@ ANIMATED=$!
 animated="(a => a ? [a, ...a.get_children()].map(a => a.get_effects().map(e=>e.get_name()).join()).join('|') : '')(
   rwcTest.animated)"
 chk "a shader that opens a window draws the finished one" "opener|$ours" "$(wait_for "opener|$ours" "$animated")"
-ev "rwcTest.animated.remove_effect_by_name('opener');
+ev "rwcTest.animate = Main.wm._shouldAnimateActor; Main.wm._shouldAnimateActor = rwcTest.shouldAnimate;
+    rwcTest.animated.metaWindow.minimize(); 0" >/dev/null
+wait_for false "''+rwcTest.animated.visible" >/dev/null
+chk "also when it's minimized before that ends" "opener|$ours" "$(val "$animated")"
+ev "rwcTest.animated.metaWindow.unminimize(); 0" >/dev/null
+wait_for true "''+rwcTest.animated.visible" >/dev/null
+ev "Main.wm._shouldAnimateActor = rwcTest.animate; rwcTest.animated.remove_effect_by_name('opener');
     Main.wm._mapWindowDone(global.window_manager, rwcTest.animated); 0" >/dev/null
 chk "and ours are back on the window once it's open" "$ours|" "$(wait_for "$ours|" "$animated")"
 ev "rwcTest.animated.metaWindow.delete(global.get_current_time()); 0" >/dev/null
@@ -343,7 +372,10 @@ ev "globalThis.rwcPicture = $x11.get_children()[0]; rwcTest.bend($x11); 0" >/dev
 title_bar 1
 chk "X11: a bent window that gets a new picture stays rounded" "true|true" \
   "$(wait_for 'true|true' "const [p] = $x11.get_children(); (p !== rwcPicture)+'|'+rwcTest.rounded(p)")"
-ev "$x11.remove_effect_by_name('still'); delete globalThis.rwcPicture; 0" >/dev/null
+chk "X11: and the opacity of its picture counts once" "1" \
+  "$(val "$x11.get_children()[0].opacity = 128; ''+rwcTest.effect($x11).pictureOpacity")"
+ev "$x11.get_children()[0].opacity = 255; $x11.remove_effect_by_name('still');
+    delete globalThis.rwcPicture; 0" >/dev/null
 title_bar 0
 wait_for 'true|ok' "$(rounded "$x11")+'|'+(rwcTest.boundsError($x11) || 'ok')" >/dev/null
 
@@ -881,6 +913,14 @@ wait_for 4,21,9 "$entries" >/dev/null
 retitle rwc-splash
 chk "settings: a window that takes a title with a style takes the style" "4,25,9" "$(val "$entries")"
 retitle rwc
+eset window-styles "{'\nrwc': {'custom-style': <true>, 'outline-accent': <true>}}"
+ev "$wl.metaWindow.activate(global.get_current_time()); 0" >/dev/null
+accent="rwcTest.effect($wl).rwcArgs[1].outlineColor.map(v=>v.toFixed(2)).join()"
+wait_for 0.21,0.52,0.89,1.00 "$accent" >/dev/null
+gset set org.gnome.desktop.interface accent-color teal
+chk "settings: and a window's style follows the system accent color" "0.13,0.56,0.64,1.00" \
+  "$(wait_for 0.13,0.56,0.64,1.00 "$accent")"
+gset reset org.gnome.desktop.interface accent-color
 eset window-styles "{}"
 # Values of the wrong type or out of range keep their defaults.
 eset toolkit-styles \
@@ -929,6 +969,10 @@ eset border-width 1
 monitor_scale="''+global.display.get_monitor_scale(0)"
 smear="''+rwcTest.effect($wl)._smear"
 ev "const b=$wl; for (const a of global.get_window_actors()) if (a !== b) a.metaWindow.minimize(); 0" >/dev/null
+ev "rwcTest.bend($wl); rwcTest.setScale(1.25); 0" >/dev/null
+chk "a window follows the monitor's scale while it's bent" "1.25|ok" \
+  "$(wait_for '1.25|ok' "$wl.peek_stage_views()[0].get_scale()+'|'+(rwcTest.inputsError($wl) || 'ok')")"
+ev "$wl.remove_effect_by_name('still'); 0" >/dev/null
 for sharp in false true; do
   eset sharp-windows $sharp
   mode=$([ $sharp = true ] && echo ' with Keep Windows Sharp')
@@ -1009,6 +1053,13 @@ for layout in logical physical; do
   $physical && gset set org.gnome.mutter experimental-features "[]" 2>/dev/null
   ev "rwcTest.setScale(2, $physical); 0" >/dev/null
   need "2|$((960 * unit))" "$monitor_scale+'|'+global.stage.width" "the monitor is not at 200% in $layout pixels"
+  if [ $layout = physical ]; then
+    chk "at 200%, a window keeps its shape before it's resized" "2|$bounds" \
+      "$(wait_for "2|$bounds" "const e = rwcTest.effect($wl); e.unit+'|'+e.rwcArgs[0]")"
+    ev "rwcTest.bend($wl); 0" >/dev/null
+    chk "at 200%, a bent window's lengths are its picture's" "1" "$(val "''+rwcTest.effect($wl).unit")"
+    ev "$wl.remove_effect_by_name('still'); 0" >/dev/null
+  fi
   ev "const w = ($wl).metaWindow; w.activate(global.get_current_time());
       w.move_resize_frame(true, ...[40, 40, 400, 300].map(v => v * $unit)); 0" >/dev/null
   wait_for "$((400 * unit))|ok" \
@@ -1017,6 +1068,7 @@ for layout in logical physical; do
   ev "rwcTest.captureWindow($wl); 0" >/dev/null
   wait_for ok "rwcTest.shot === null ? 'pending' :
     rwcTest.keep('$layout', [0, 0, rwcTest.shot.get_width(), rwcTest.shot.get_height()])" >/dev/null
+  bounds=$(val "''+rwcTest.effect($wl).rwcArgs[0]")
 done
 chk "at 200%, a window looks the same with monitors laid out in screen pixels" "same" \
   "$(val "const d = rwcTest.difference('physical', 'logical'); d < 0.5 ? 'same' : 'differs by ' + d")"
@@ -1277,6 +1329,9 @@ for sharp in false true; do
   ev "rwcTest.bend($x11); 0" >/dev/null
   sleep 0.5
   measure "rwcTest.keep('bent-$sharp', rwcTest.insideOf($x11))" >/dev/null
+  [ $sharp = true ] || chk "with HDR on, a bent window's buffer has its exact size" "true" \
+    "$(val "const v=rwcTest.effect($x11).get_actor().get_paint_volume();
+       ''+[v.get_width(), v.get_height()].every(size => size % 128 > 0)")"
   ev "$x11.remove_effect_by_name('still'); 0" >/dev/null
   chk "with HDR on, $name in the same colors while it's bent" "same" \
     "$(val "const d = rwcTest.difference('bent-$sharp', 'rest-$sharp'); d < 0.5 ? 'same' : 'differs by ' + d")"
@@ -1345,6 +1400,8 @@ wait_for true "$sharp_on" >/dev/null
 sleep 0.5
 chk "Keep Windows Sharp: a window keeps its buffers when it's bent" "still|true" \
   "$bent|$(val "''+$sharp_effect._buffers.includes(rwcKept)")"
+chk "Keep Windows Sharp: other extensions still find an offscreen effect" "true" \
+  "$(val "''+($sharp_effect instanceof imports.gi.Clutter.OffscreenEffect)")"
 # As for a window too large for the GPU's textures.
 measure "rwcTest.keep('fits', rwcTest.insideOf($pattern))" "global.stage.width, global.stage.height" >/dev/null
 ev "const s = $sharp_effect;
@@ -1384,15 +1441,17 @@ ev "delete $sharp_effect.queue_repaint; 0" >/dev/null
 eset border-width 1
 wait_for 1 "''+rwcTest.effect($pattern)._borderWidth" >/dev/null
 # Continuous repainting after leaving the overview still drops unused buffers once KEEP_USEC has passed.
+cycle_overview
 ev "const a = $pattern, s = $sharp_effect;
     globalThis.rwcPruned = 'pending';
+    const several = s._buffers.length > 1;
     const timeline = new imports.gi.Clutter.Timeline({duration: 2500, actor: global.stage});
     timeline.connect('new-frame', () => a.queue_redraw());
-    timeline.connect('completed', () => { rwcPruned = \`\${s._buffers.length}|\${s._moving !== null}\`; });
+    timeline.connect('completed', () => { rwcPruned = \`\${several}|\${s._buffers.length}|\${s._moving !== null}\`; });
     globalThis.rwcTimeline = timeline;
     timeline.start(); 0" >/dev/null
-chk "Keep Windows Sharp: continuous repainting drops unused buffers" "1|false" \
-  "$(wait_for '1|false' "rwcPruned")"
+chk "Keep Windows Sharp: continuous repainting drops unused buffers" "true|1|false" \
+  "$(wait_for 'true|1|false' "rwcPruned")"
 eset sharp-windows false
 chk "Keep Windows Sharp: switching it off removes its effect" "false" \
   "$(wait_for false "''+!!($pattern.get_effect('rounded-window-corners-sharp'))")"
@@ -1564,9 +1623,9 @@ chk "enabling again restores every effect" "ok" "$(wait_for ok 'rwcTest.audit()'
 
 # The preferences find every file they import, or they open as an error page.
 prefs='global.get_window_actors().find(a=>a.metaWindow.get_wm_class()==="org.gnome.Shell.Extensions")'
-# The preferences must show these without writing them back: colors spelled unlike GTK, a style that inherits the
-# border, and a custom style switch never used.
-eset outline-color "'#ffffff'"; eset shadow-color "'red'"; eset toolkit-styles "{'gtk3': {}}"
+# The preferences must show these without writing them back: colors spelled unlike GTK, and a custom style switch
+# never used.
+eset outline-color "'#ffffff'"; eset shadow-color "'red'"
 DBUS_SESSION_BUS_ADDRESS=$BUS gdbus call --session -d org.freedesktop.DBus -o /org/freedesktop/DBus \
   -m org.freedesktop.DBus.UpdateActivationEnvironment '{"WAYLAND_DISPLAY": "rwc-ci"}' >/dev/null
 DBUS_SESSION_BUS_ADDRESS=$BUS gnome-extensions prefs $UUID >/dev/null 2>&1
@@ -1574,8 +1633,8 @@ name=$(val "Main.extensionManager.lookup('$UUID').metadata.name")
 chk "the preferences open" "$name" "$(wait_for "$name" "($prefs)?.metaWindow.get_title() ?? 'no window'")"
 sleep 1
 custom_style=$(val "rwcTest.tracker()._settings.get_user_value('custom-style') ?? 'unset'")
-chk "opening the preferences leaves the stored values alone" "'#ffffff'|'red'|{'gtk3': @a{sv} {}}|unset" \
-  "$(eget outline-color)|$(eget shadow-color)|$(eget toolkit-styles)|$custom_style"
+chk "opening the preferences leaves the stored values alone" "'#ffffff'|'red'|unset" \
+  "$(eget outline-color)|$(eget shadow-color)|$custom_style"
 gset --schemadir $EXT/schemas reset-recursively $SCHEMA
 ev "$prefs.metaWindow.delete(global.get_current_time()); 0" >/dev/null
 need false "''+!!($prefs)" "the preferences did not close"
@@ -1588,6 +1647,9 @@ chk "the preferences change and remove a style, and disconnect every settings ha
 chk "removing an entry moves the focus to the next one, and doesn't scroll" "app16, in place" \
   "$(sed -n 2p <<< "$used")"
 chk "Pick Window is greyed out until a window is picked" "greyed out, then ready" "$(sed -n 3p <<< "$used")"
+
+chk "Escape closes the app chooser" "closed" "$(sed -n 4p <<< "$used")"
+chk "showing a style that inherits everything leaves it alone" '{"gtk3":{}}' "$(sed -n 5p <<< "$used")"
 
 chk "what the effect read from its window matched the window whenever it was drawn" "ok" \
   "$(val "global.stage.disconnect(rwcInputsHook); rwcInputs || 'ok'")"

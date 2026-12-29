@@ -41,7 +41,7 @@ jobs:
             --build-arg DNF_ARGS=${{ matrix.dnf }} \
             -t rwc-test tests/integration/
 
-      # Without --privileged the shell cannot take screenshots and the pixel checks are skipped.
+      # --privileged is for the screenshots that many checks read, as not every system allows them without it.
       - name: Functional tests
         run: |
           podman run --rm --privileged --user 0 \
